@@ -118,6 +118,7 @@ label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
 .shpick button b{font-size:20px}.shpick button span{font-size:12px;color:var(--muted)}.shpick button i{font-style:normal;font-size:11px;color:#008a68}
 .shpick button.on{background:#00AC82;color:#fff;border-color:#00AC82}.shpick button.on span,.shpick button.on i{color:#fff}
 .odet{margin-top:10px}
+.hist{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}.hist .hrow{padding:7px 0;border-bottom:1px dashed var(--line)}.hist s{color:var(--muted)}
 .sksel{padding:4px 6px;font-size:13px;border-radius:8px;border:1px solid #F05F22;background:#fff7f2;color:var(--brown);width:auto;margin-top:2px}.odet[hidden]{display:none}
 
 /* modal */
@@ -322,10 +323,13 @@ const CAN={
 const loginKeys=u=>{const a=[];if(u&&isMgr(u)&&u.username)a.push(ukey(u.username));if(u&&u.phone)a.push(normPhone(u.phone));return a};
 const emailOf=(sid,v)=>sid.toLowerCase()+'.v'+v+MAIL_DOMAIN;
 function fromShift(id,v){const s={...v,id,inAt:isoT(v.inAt),outAt:isoT(v.outAt),editedAt:isoT(v.editedAt),createdAt:isoT(v.createdAt)};
-  if(v.orig)s.orig={inAt:isoT(v.orig.inAt),outAt:isoT(v.orig.outAt),sk:v.orig.sk||null};return s}
+  if(v.orig)s.orig={inAt:isoT(v.orig.inAt),outAt:isoT(v.orig.outAt),sk:v.orig.sk||null};
+  if(v.hist)s.hist=Object.values(v.hist).map(h=>({...h,at:isoT(h.at),from:h.from?{...h.from,inAt:isoT(h.from.inAt),outAt:isoT(h.from.outAt)}:null,to:h.to?{...h.to,inAt:isoT(h.to.inAt),outAt:isoT(h.to.outAt)}:null}));
+  return s}
 function toShift(s){const d={...s};delete d.id;delete d.inPhoto;delete d.outPhoto;
   d.inAt=msT(s.inAt);d.outAt=msT(s.outAt);d.editedAt=msT(s.editedAt);d.createdAt=msT(s.createdAt);
   if(s.orig)d.orig={inAt:msT(s.orig.inAt),outAt:msT(s.orig.outAt),sk:s.orig.sk||null};
+  if(s.hist)d.hist=s.hist.map(h=>({...h,at:msT(h.at),from:h.from?{...h.from,inAt:msT(h.from.inAt),outAt:msT(h.from.outAt)}:null,to:h.to?{...h.to,inAt:msT(h.to.inAt),outAt:msT(h.to.outAt)}:null}));
   d.pin=!!(s.inPhoto||(s.pin&&!('inPhoto' in s)));d.pout=!!(s.outPhoto||(s.pout&&!('outPhoto' in s)));return clean(d)}
 /* Tạo tài khoản đăng nhập Firebase cho nhân sự bằng một phiên phụ, để admin không bị đăng xuất */
 async function createAuth(sid,v,pw){
@@ -883,8 +887,8 @@ async function decideReq(id,ok){
   }
   if(ok&&r.type==='shift'){
     const s=await DB.get('shifts',r.shiftId);if(!s){alert('Ca này đã bị xoá.');return}
-    if(!s.orig)s.orig={inAt:s.inAt,outAt:s.outAt};
-    s.inAt=r.proposed.inAt;s.outAt=r.proposed.outAt;s.editedBy=ME.name;s.editedAt=new Date().toISOString();s.editNote='Duyệt yêu cầu của nhân viên: '+r.note;
+    if(!s.orig)s.orig={inAt:s.inAt,outAt:s.outAt,sk:s.sk||null};
+    const before=shSnap(s);s.inAt=r.proposed.inAt;s.outAt=r.proposed.outAt;logEdit(s,before,'Duyệt báo sai giờ của nhân viên: '+r.note);
     await DB.put('shifts',s);
   }
   Object.assign(r,{status:ok?'approved':'rejected',decidedBy:ME.name,decidedAt:new Date().toISOString(),decisionNote:note});
@@ -937,6 +941,29 @@ function quickRange(k){
 }
 
 /* ---- Tab Chấm công ---- */
+/* Lịch sử sửa ca: mỗi lần sửa lưu ai sửa, lúc nào, lý do, giá trị cũ → mới */
+const shSnap=s=>({inAt:s.inAt||null,outAt:s.outAt||null,sk:s.sk||null,ov:!!s.allowOver});
+function logEdit(s,before,note){
+  let h=Array.isArray(s.hist)?s.hist.slice():[];
+  if(!h.length&&s.editedAt&&before)h.push({by:s.editedBy||'',at:s.editedAt,note:s.editNote||'',from:s.orig?{inAt:s.orig.inAt,outAt:s.orig.outAt,sk:s.orig.sk||null,ov:false}:null,to:before,legacy:true});
+  h.push({by:ME.name,at:new Date().toISOString(),note,from:before||null,to:shSnap(s)});
+  s.hist=h;s.editedBy=ME.name;s.editedAt=h[h.length-1].at;s.editNote=note;
+}
+function histHTML(s){
+  const h=Array.isArray(s.hist)&&s.hist.length?s.hist:(s.editedAt?[{by:s.editedBy,at:s.editedAt,note:s.editNote,from:s.orig?{...s.orig,ov:false}:null,to:shSnap(s),legacy:true}]:[]);
+  if(!h.length)return '';
+  const tm=(v,ref)=>v?hm(v)+(ref&&ymd(v)!==ymd(ref)?' '+dm(v):''):'chưa có';
+  const diff=e=>{const a=e.from,b=e.to;if(!a)return 'Thêm ca thủ công: vào '+tm(b&&b.inAt)+', ra '+tm(b&&b.outAt,b&&b.inAt)+(b&&b.sk?', ca '+shiftLabel(b.sk):'');if(!b)return '';
+    const out=[];
+    if((a.inAt||'')!==(b.inAt||''))out.push(`Giờ vào: <s>${tm(a.inAt)}</s> → <b>${tm(b.inAt)}</b>`);
+    if((a.outAt||'')!==(b.outAt||''))out.push(`Giờ ra: <s>${tm(a.outAt,a.inAt)}</s> → <b>${tm(b.outAt,b.inAt)}</b>`);
+    if((a.sk||'')!==(b.sk||''))out.push(`Ca: <s>${a.sk?shiftLabel(a.sk):'chưa chọn'}</s> → <b>${b.sk?shiftLabel(b.sk):'chưa chọn'}</b>`);
+    if(!!a.ov!==!!b.ov)out.push(b.ov?'<b>Bật</b> tính theo giờ thực tế':'<b>Tắt</b> tính theo giờ thực tế');
+    return out.join(' · ')||'Không đổi giờ, ca'};
+  return `<div class="hist"><div class="b sm">Lịch sử sửa (${h.length} lần)</div>${h.map((e,i)=>({e,i})).reverse().map(({e,i})=>`<div class="hrow"><div class="sm"><span class="tag edit">Lần ${i+1}</span> <b>${esc(e.by||'')}</b> <span class="muted">${e.at?dmy(e.at)+' '+hm(e.at):''}</span></div>
+      <div class="sm">${diff(e)}${e.legacy&&e.from?' <span class="muted">(so với giờ gốc)</span>':''}</div>${e.note?`<div class="muted sm">Lý do: ${esc(e.note)}</div>`:''}</div>`).join('')}
+    ${s.orig?`<div class="muted sm" style="margin-top:6px">Giờ gốc lúc chấm: vào ${tm(s.orig.inAt)} ${dm(s.orig.inAt)} · ra ${tm(s.orig.outAt)}${s.orig.outAt?' '+dm(s.orig.outAt):''}</div>`:''}</div>`;
+}
 /* Ca chưa chọn khung (chấm trước 27/11): quản lý chọn ca ngay trên bảng */
 function skCell(s){
   if(s.sk||!CAN.editShift())return 'Ca '+shiftInfo(s).ca+(s.sk?'':' <span class="tag warn">Chưa chọn ca</span>');
@@ -947,7 +974,7 @@ async function setShiftSk(id,k){
   if(!k||!CAN.editShift())return;
   const s=await DB.get('shifts',id);if(!s)return;
   if(!s.orig)s.orig={inAt:s.inAt,outAt:s.outAt,sk:null};
-  s.sk=k;s.editedBy=ME.name;s.editedAt=new Date().toISOString();s.editNote='Chọn ca '+shiftLabel(k)+' cho ca chấm trước khi có chọn ca';
+  const before=shSnap(s);s.sk=k;logEdit(s,before,'Chọn ca cho ca chấm trước khi có chọn ca');
   try{await DB.put('shifts',s);toast('Đã chọn ca '+shiftLabel(k)+' · tính '+fmtHM(shiftMinutes(s)));tabAtt()}catch(x){alert('Chưa lưu được: '+(x.message||x))}
 }
 async function tabAtt(){
@@ -1017,7 +1044,7 @@ async function viewShift(id){
     <p class="muted sm">${esc(u.dept||'')} · Ca ${shiftInfo(s).ca}${s.sk?'':' <span class="tag warn">Chưa chọn ca</span>'} · Số giờ: <b>${s.outAt?fmtHM(shiftMinutes(s)):'đang làm'}</b>${clipTag(s)}${CAN.viewPay()?` · Tiền: <b>${s.outAt?money(shiftMoney(s))+'đ':'–'}</b>`:''}</p>
     <div class="cmp">${fig(u.photo,'<b>Ảnh gốc hồ sơ</b>')}${fig(s.inPhoto,'<b>Check in</b> '+hms(s.inAt))}${fig(s.outPhoto,s.outAt?'<b>Check out</b> '+hms(s.outAt)+' '+dm(s.outAt):'Chưa check out')}</div>
     ${s.manual?'':`<p class="sm">${geoTag(s.inGeo,'Vào')} ${s.outAt&&s.pout?geoTag(s.outGeo,'Ra'):''} <span class="muted">(bấm để mở bản đồ)</span></p>`}
-    ${s.editedAt?`<p class="sm"><span class="tag edit">Đã sửa</span> bởi ${esc(s.editedBy)} lúc ${dmy(s.editedAt)} ${hm(s.editedAt)}. Lý do: ${esc(s.editNote||'')}${s.orig?`<br><span class="muted">Giờ gốc: vào ${hm(s.orig.inAt)} ${dm(s.orig.inAt)} · ra ${s.orig.outAt?hm(s.orig.outAt)+' '+dm(s.orig.outAt):'chưa có'}</span>`:''}</p>`:''}
+    ${histHTML(s)}
     ${CAN.editShift()?`<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn ghost" data-x="close" data-act="editShift" data-id="${s.id}">Sửa giờ</button></div>`:''}`,{wide:true});
 }
 async function editShift(id){
@@ -1043,9 +1070,10 @@ async function editShift(id){
     if(!rec){const u=U[$('#eu',m).value];if(!u)return err.textContent='Chưa chọn nhân sự.';
       rec={id:uid(),userId:u.id,inPhoto:null,outPhoto:null,rate:+u.rate||+S.defaultRate,manual:true,createdAt:new Date().toISOString()}}
     else if(!rec.orig)rec.orig={inAt:rec.inAt,outAt:rec.outAt,sk:rec.sk||null};
+    const before=s?shSnap(s):null;
     const nsk=$('#esk',m).value;if(nsk)rec.sk=nsk;else delete rec.sk;
-    rec.inAt=new Date(vi).toISOString();rec.outAt=vo?new Date(vo).toISOString():null;
-    rec.editedBy=ME.name;rec.editedAt=new Date().toISOString();rec.editNote=note;rec.allowOver=$('#eover',m).checked;
+    rec.inAt=new Date(vi).toISOString();rec.outAt=vo?new Date(vo).toISOString():null;rec.allowOver=$('#eover',m).checked;
+    logEdit(rec,before,note);
     await DB.put('shifts',rec);m.close();toast('Đã lưu');renderAdmin();
   };
 }
