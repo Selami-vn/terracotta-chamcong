@@ -955,9 +955,10 @@ function histHTML(s){
   const tm=(v,ref)=>v?hm(v)+(ref&&ymd(v)!==ymd(ref)?' '+dm(v):''):'chưa có';
   const diff=e=>{const a=e.from,b=e.to;if(!a)return 'Thêm ca thủ công: vào '+tm(b&&b.inAt)+', ra '+tm(b&&b.outAt,b&&b.inAt)+(b&&b.sk?', ca '+shiftLabel(b.sk):'');if(!b)return '';
     const out=[];
-    if((a.inAt||'')!==(b.inAt||''))out.push(`Giờ vào: <s>${tm(a.inAt)}</s> → <b>${tm(b.inAt)}</b>`);
-    if((a.outAt||'')!==(b.outAt||''))out.push(`Giờ ra: <s>${tm(a.outAt,a.inAt)}</s> → <b>${tm(b.outAt,b.inAt)}</b>`);
-    if((a.sk||'')!==(b.sk||''))out.push(`Ca: <s>${a.sk?shiftLabel(a.sk):'chưa chọn'}</s> → <b>${b.sk?shiftLabel(b.sk):'chưa chọn'}</b>`);
+    const sameT=(x,y)=>(!x&&!y)||(!!x&&!!y&&ymd(x)===ymd(y)&&hm(x)===hm(y));
+    if(!sameT(a.inAt,b.inAt))out.push(`Giờ vào: <s>${tm(a.inAt)}</s> → <b>${tm(b.inAt)}</b>`);
+    if(!sameT(a.outAt,b.outAt))out.push(`Giờ ra: <s>${tm(a.outAt,a.inAt)}</s> → <b>${tm(b.outAt,b.inAt)}</b>`);
+    if(!(e.legacy&&!a.sk)&&(a.sk||'')!==(b.sk||''))out.push(`Ca: <s>${a.sk?shiftLabel(a.sk):'chưa chọn'}</s> → <b>${b.sk?shiftLabel(b.sk):'chưa chọn'}</b>`);
     if(!!a.ov!==!!b.ov)out.push(b.ov?'<b>Bật</b> tính theo giờ thực tế':'<b>Tắt</b> tính theo giờ thực tế');
     return out.join(' · ')||'Không đổi giờ, ca'};
   return `<div class="hist"><div class="b sm">Lịch sử sửa (${h.length} lần)</div>${h.map((e,i)=>({e,i})).reverse().map(({e,i})=>`<div class="hrow"><div class="sm"><span class="tag edit">Lần ${i+1}</span> <b>${esc(e.by||'')}</b> <span class="muted">${e.at?dmy(e.at)+' '+hm(e.at):''}</span></div>
@@ -1072,7 +1073,8 @@ async function editShift(id){
     else if(!rec.orig)rec.orig={inAt:rec.inAt,outAt:rec.outAt,sk:rec.sk||null};
     const before=s?shSnap(s):null;
     const nsk=$('#esk',m).value;if(nsk)rec.sk=nsk;else delete rec.sk;
-    rec.inAt=new Date(vi).toISOString();rec.outAt=vo?new Date(vo).toISOString():null;rec.allowOver=$('#eover',m).checked;
+    const keep=(old,val)=>old&&val&&toInput(old)===val?old:(val?new Date(val).toISOString():null);
+    rec.inAt=keep(s&&s.inAt,vi);rec.outAt=keep(s&&s.outAt,vo);rec.allowOver=$('#eover',m).checked;
     logEdit(rec,before,note);
     await DB.put('shifts',rec);m.close();toast('Đã lưu');renderAdmin();
   };
