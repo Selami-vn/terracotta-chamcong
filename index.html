@@ -117,7 +117,8 @@ label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
 .shpick button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:14px 8px;border-radius:14px;position:relative}
 .shpick button b{font-size:20px}.shpick button span{font-size:12px;color:var(--muted)}.shpick button i{font-style:normal;font-size:11px;color:#008a68}
 .shpick button.on{background:#00AC82;color:#fff;border-color:#00AC82}.shpick button.on span,.shpick button.on i{color:#fff}
-.odet{margin-top:10px}.odet[hidden]{display:none}
+.odet{margin-top:10px}
+.sksel{padding:4px 6px;font-size:13px;border-radius:8px;border:1px solid #F05F22;background:#fff7f2;color:var(--brown);width:auto;margin-top:2px}.odet[hidden]{display:none}
 
 /* modal */
 .mback{position:fixed;inset:0;background:#2b1d1699;display:grid;place-items:center;padding:14px;z-index:50}
@@ -936,10 +937,24 @@ function quickRange(k){
 }
 
 /* ---- Tab Chấm công ---- */
+/* Ca chưa chọn khung (chấm trước 27/11): quản lý chọn ca ngay trên bảng */
+function skCell(s){
+  if(s.sk||!CAN.editShift())return 'Ca '+shiftInfo(s).ca+(s.sk?'':' <span class="tag warn">Chưa chọn ca</span>');
+  const sug=suggestShift(new Date(s.inAt));
+  return `<select class="sksel" onchange="setShiftSk('${s.id}',this.value)"><option value="">Chọn ca…</option>${SHIFT_LIST.map(([k])=>`<option value="${k}">${shiftLabel(k)}${k===sug?' (gần giờ vào)':''}</option>`).join('')}</select>`;
+}
+async function setShiftSk(id,k){
+  if(!k||!CAN.editShift())return;
+  const s=await DB.get('shifts',id);if(!s)return;
+  if(!s.orig)s.orig={inAt:s.inAt,outAt:s.outAt,sk:null};
+  s.sk=k;s.editedBy=ME.name;s.editedAt=new Date().toISOString();s.editNote='Chọn ca '+shiftLabel(k)+' cho ca chấm trước khi có chọn ca';
+  try{await DB.put('shifts',s);toast('Đã chọn ca '+shiftLabel(k)+' · tính '+fmtHM(shiftMinutes(s)));tabAtt()}catch(x){alert('Chưa lưu được: '+(x.message||x))}
+}
 async function tabAtt(){
   const {users,shifts,U}=await loadAll();
   const open=shifts.filter(s=>!s.outAt).sort(byInDesc);
-  const list=shifts.filter(s=>inRange(s.inAt,F.from,F.to)&&(!F.user||s.userId===F.user)).sort(byInDesc);
+  const noSk=shifts.filter(s=>!s.sk&&s.outAt);
+  const list=(F.noSk?noSk:shifts.filter(s=>inRange(s.inAt,F.from,F.to))).filter(s=>!F.user||s.userId===F.user).sort(byInDesc);
   const done=list.filter(s=>s.outAt);
   const tH=done.reduce((a,s)=>a+shiftHours(s),0),tM=done.reduce((a,s)=>a+shiftMoney(s),0);
   const nowMs=Date.now(),maxMs=(+S.maxShiftHours||14)*3600000;
@@ -949,6 +964,8 @@ async function tabAtt(){
     ${noStaff?`<div class="card" style="margin-top:14px;text-align:center;padding:28px"><div style="font-size:34px">👋</div><div class="b" style="font-size:17px;margin:6px 0">Chưa có nhân sự nào</div>
       <p class="muted">Tạo dữ liệu mẫu để xem app hoạt động thế nào, hoặc thêm nhân sự thật.</p>
       <div class="row" style="justify-content:center"><button class="btn orange" data-act="demo">✨ Tạo dữ liệu mẫu để xem thử</button><button class="btn ghost" data-act="bulkUser">⇪ Thêm nhân sự hàng loạt</button><button class="btn ghost" data-act="addUser">+ Thêm 1 nhân sự</button></div></div>`:''}
+    ${noSk.length&&CAN.editShift()?`<div class="hint row" style="margin-top:14px"><span>🕒 Có <b>${noSk.length} ca</b> chấm trước khi có chọn ca, đang tính theo giờ chốt cũ. Chọn lại ca cho từng ca để tính lương theo khung ca.</span><div class="sp"></div>
+      ${F.noSk?'<button class="btn ghost sm" data-act="noSk" data-v="0">Bỏ lọc</button>':'<button class="btn sm" data-act="noSk" data-v="1">Xem các ca chưa chọn ca</button>'}</div>`:''}
     <div class="sectionT">Đang trong ca (${open.length})</div>
     ${(()=>{const by={};for(const s of open){const d=normDept((U[s.userId]||{}).dept)||'Khác';(by[d]=by[d]||[]).push(s)}
       const ds=ownDept()?[normDept(ME.dept)]:[...DEPTS_TV,...Object.keys(by).filter(d=>!DEPTS_TV.includes(d))];
@@ -970,7 +987,7 @@ async function tabAtt(){
       <div class="stat"><div class="k">Tổng giờ</div><div class="v">${fmtHM(tH*60)}</div></div>
       ${pv?`<div class="stat"><div class="k">Tổng tiền</div><div class="v">${money(tM)}đ</div></div>`:''}</div>
     <div class="mlist mob-only">${list.length?list.map(s=>{const u=U[s.userId]||{name:'(đã xoá)'};const late=!s.outAt&&nowMs-new Date(s.inAt)>maxMs;
-      return `<div class="mcard"><div class="mh"><img class="avatar" src="${avatar(u)}" alt=""><div><b>${esc(u.name)}</b><div class="muted sm">${esc(u.dept||'')}</div></div><div class="sp"></div><div style="text-align:right"><b>${dmy(s.inAt)}</b><div class="muted sm">Ca ${shiftInfo(s).ca}</div></div></div>
+      return `<div class="mcard"><div class="mh"><img class="avatar" src="${avatar(u)}" alt=""><div><b>${esc(u.name)}</b><div class="muted sm">${esc(u.dept||'')}</div></div><div class="sp"></div><div style="text-align:right"><b>${dmy(s.inAt)}</b><div class="muted sm">${skCell(s)}</div></div></div>
         <div class="mio"><div>${s.pin?thumbImg(s,'in'):''}<div class="k">Vào</div><div class="t">${hm(s.inAt)}</div>${s.manual?'':geoTag(s.inGeo)}</div>
           <div>${s.outAt&&s.pout?thumbImg(s,'out'):''}<div class="k">Ra</div>${s.outAt?`<div class="t">${hm(s.outAt)}${ymd(s.outAt)!==ymd(s.inAt)?' <span class="muted sm">'+dm(s.outAt)+'</span>':''}</div>${s.pout?geoTag(s.outGeo):''}`:`<span class="tag ${late?'warn':'open'}">${late?'Quên check-out?':'Đang làm'}</span>`}</div></div>
         <div class="mf"><span>⏱ <b>${s.outAt?fmtHM(shiftMinutes(s)):'–'}</b></span>${pv?`<span>💵 <b>${s.outAt?money(shiftMoney(s))+'đ':'–'}</b></span>`:''}
@@ -980,7 +997,7 @@ async function tabAtt(){
     <div class="scroll desk-only"><table class="tbl"><thead><tr><th>Nhân sự</th><th>Ngày</th><th>Check in</th><th>Check out</th><th class="r">Số giờ</th>${pv?'<th class="r">Tiền công</th>':''}<th></th></tr></thead><tbody>
     ${list.length?list.map(s=>{const u=U[s.userId]||{name:'(đã xoá)'};const late=!s.outAt&&nowMs-new Date(s.inAt)>maxMs;
       return `<tr><td><div class="row" style="flex-wrap:nowrap"><img class="avatar" src="${avatar(u)}" alt=""><div><b>${esc(u.name)}</b><div class="muted sm">${esc(u.dept||'')}</div></div></div></td>
-      <td>${dmy(s.inAt)}<div class="muted sm">Ca ${shiftInfo(s).ca}</div></td>
+      <td>${dmy(s.inAt)}<div class="muted sm">${skCell(s)}</div></td>
       <td>${s.pin?thumbImg(s,'in'):''}<b>${hm(s.inAt)}</b>${s.manual?'':'<div>'+geoTag(s.inGeo)+'</div>'}</td>
       <td>${s.outAt?(s.pout?thumbImg(s,'out'):'')+`<b>${hm(s.outAt)}</b>${ymd(s.outAt)!==ymd(s.inAt)?' <span class="muted sm">('+dm(s.outAt)+')</span>':''}`
         :`<span class="tag ${late?'warn':'open'}">${late?'Quên check-out?':'Đang làm'}</span>`}
@@ -1559,11 +1576,11 @@ const ACTS={
   viewShift(d){viewShift(d.id)},editShift(d){editShift(d.id)},addShift(){editShift(null)},delShift(d){delShift(d.id)},
   attFilter(){F={from:$('#ff').value||today(),to:$('#ft').value||today(),user:$('#fu').value};if(F.from>F.to)[F.from,F.to]=[F.to,F.from];tabAtt()},
   payFilter(){P={from:$('#pf').value||today(),to:$('#pt').value||today(),user:$('#pu').value};if(P.from>P.to)[P.from,P.to]=[P.to,P.from];tabPay()},
-  quick(d){const [a,b]=quickRange(d.k);if(d.t==='F'){F.from=a;F.to=b;F.user=$('#fu').value;tabAtt()}else{P.from=a;P.to=b;P.user=$('#pu').value;tabPay()}},
+  quick(d){const [a,b]=quickRange(d.k);if(d.t==='F'){F.noSk=false;F.from=a;F.to=b;F.user=$('#fu').value;tabAtt()}else{P.from=a;P.to=b;P.user=$('#pu').value;tabPay()}},
   payPrint(){printPayroll()},payXlsx(){exportXlsx()},
   addUser(){editUser(null)},addMgr(){editUser(null,true)},editUser(d){editUser(d.id)},
   userHist(d){F={from:quickRange('month')[0],to:today(),user:d.id};TAB='att';renderAdmin()},
-  saveSet(){saveSettings()},permSave(){savePerms()},usub(d){USUB=d.k;tabUsers()},ufilt(d){UFILT=d.k;tabUsers()},
+  noSk(d){F.noSk=d.v==='1';tabAtt()},saveSet(){saveSettings()},permSave(){savePerms()},usub(d){USUB=d.k;tabUsers()},ufilt(d){UFILT=d.k;tabUsers()},
   async geoHere(){const i=$('#s_ginfo');i.textContent='Đang lấy vị trí…';try{const g=await getPos();$('#s_glat').value=g.lat;$('#s_glng').value=g.lng;i.textContent='Đã lấy (sai số ±'+g.acc+' m). Bấm Lưu cài đặt.'}catch(e){i.textContent='Không lấy được vị trí, hãy cho phép trình duyệt dùng vị trí.'}},backup(){backup()},wipe(){wipe()},demo(){makeDemo()},rmDemo(){removeDemo()},bulkUser(){bulkModal()}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const f=ACTS[b.dataset.act];if(f){e.preventDefault();f(b.dataset,b)}});
