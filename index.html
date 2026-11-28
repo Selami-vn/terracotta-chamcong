@@ -929,6 +929,28 @@ async function renderAdmin(){
 async function loadAll(){let [users,shifts]=await Promise.all([DB.all('users'),DB.all('shifts')]);
   if(ownDept()){users=users.filter(inScope);const ok=new Set(users.map(u=>u.id));shifts=shifts.filter(s=>ok.has(s.userId))}
   return {users,shifts,U:Object.fromEntries(users.map(u=>[u.id,u]))}}
+/* Bộ lọc Bộ phận + Nhân sự (gõ tên/SĐT để tìm, hoặc chọn trong danh sách gợi ý) */
+let FILT_USERS=[];
+const uLabel=u=>u.name+(u.phone?' · '+fmtPhone(u.phone):'');
+function staffFilterHTML(users,sel,dept,pfx){
+  FILT_USERS=users.filter(u=>u.role==='staff').sort((a,b)=>a.name.localeCompare(b.name,'vi'));
+  const depts=[...DEPTS_TV,...new Set(FILT_USERS.map(u=>normDept(u.dept)).filter(d=>d&&!DEPTS_TV.includes(d)))];
+  const su=FILT_USERS.find(u=>u.id===sel);
+  return `${ownDept()?'':`<div style="min-width:150px"><label>Bộ phận</label><select id="${pfx}d" onchange="refreshUL('${pfx}')"><option value="">Tất cả bộ phận</option>${depts.map(d=>`<option ${d===dept?'selected':''}>${esc(d)}</option>`).join('')}</select></div>`}
+    <div style="min-width:220px;flex:1 1 220px;max-width:320px"><label>Nhân sự</label><input id="${pfx}u" list="${pfx}ul" autocomplete="off" placeholder="Gõ tên hoặc SĐT · để trống = tất cả" value="${su?esc(uLabel(su)):''}" onkeydown="if(event.key==='Enter'){event.preventDefault();this.closest('.filters').querySelector('[data-act$=Filter]').click()}" onfocus="this.select()"><datalist id="${pfx}ul">${ulOptions(dept)}</datalist></div>`;
+}
+const ulOptions=dept=>FILT_USERS.filter(u=>!dept||normDept(u.dept)===dept).map(u=>`<option value="${esc(uLabel(u))}"></option>`).join('');
+function refreshUL(pfx){const d=($('#'+pfx+'d')||{}).value||'';$('#'+pfx+'ul').innerHTML=ulOptions(d);
+  const t=$('#'+pfx+'u').value;if(t){const id=resolveUser(t,true);const u=FILT_USERS.find(x=>x.id===id);if(u&&d&&normDept(u.dept)!==d)$('#'+pfx+'u').value=''}}
+function resolveUser(text,quiet){
+  const t=String(text||'').trim();if(!t)return '';
+  const low=t.toLowerCase(),dig=t.replace(/\D/g,'');
+  let u=FILT_USERS.find(x=>uLabel(x).toLowerCase()===low)||FILT_USERS.find(x=>x.name.toLowerCase()===low);
+  if(!u&&dig.length>=4)u=FILT_USERS.find(x=>(x.phone||'').includes(dig));
+  if(!u){const m=FILT_USERS.filter(x=>x.name.toLowerCase().includes(low));if(m.length===1)u=m[0];else if(!quiet)toast(m.length?'Có '+m.length+' người trùng tên, chọn trong danh sách gợi ý':'Không tìm thấy nhân sự "'+t+'"')}
+  return u?u.id:'';
+}
+const readFilt=pfx=>({user:resolveUser(($('#'+pfx+'u')||{}).value),dept:($('#'+pfx+'d')||{}).value||''});
 const staffOptions=(users,sel)=>`<option value="">Tất cả nhân sự</option>`+users.filter(u=>u.role==='staff').sort((a,b)=>a.name.localeCompare(b.name,'vi')).map(u=>`<option value="${u.id}" ${sel===u.id?'selected':''}>${esc(u.name)}</option>`).join('');
 const quickBtns=t=>`<div class="row">${[['today','Hôm nay'],['yday','Hôm qua'],['7d','7 ngày'],['month','Tháng này'],['lmonth','Tháng trước']].map(([k,l])=>`<button class="btn ghost sm" data-act="quick" data-t="${t}" data-k="${k}">${l}</button>`).join('')}</div>`;
 function quickRange(k){
@@ -982,7 +1004,7 @@ async function tabAtt(){
   const {users,shifts,U}=await loadAll();
   const open=shifts.filter(s=>!s.outAt).sort(byInDesc);
   const noSk=shifts.filter(s=>!s.sk&&s.outAt);
-  const list=(F.noSk?noSk:shifts.filter(s=>inRange(s.inAt,F.from,F.to))).filter(s=>!F.user||s.userId===F.user).sort(byInDesc);
+  const list=(F.noSk?noSk:shifts.filter(s=>inRange(s.inAt,F.from,F.to))).filter(s=>(!F.user||s.userId===F.user)&&(!F.dept||normDept((U[s.userId]||{}).dept)===F.dept)).sort(byInDesc);
   const done=list.filter(s=>s.outAt);
   const tH=done.reduce((a,s)=>a+shiftHours(s),0),tM=done.reduce((a,s)=>a+shiftMoney(s),0);
   const nowMs=Date.now(),maxMs=(+S.maxShiftHours||14)*3600000;
@@ -1007,7 +1029,7 @@ async function tabAtt(){
     <div class="filters" style="margin-top:10px">
       <div><label>Từ ngày</label><input type="date" id="ff" value="${F.from}"></div>
       <div><label>Đến ngày</label><input type="date" id="ft" value="${F.to}"></div>
-      <div style="min-width:200px"><label>Nhân sự</label><select id="fu">${staffOptions(users,F.user)}</select></div>
+      ${staffFilterHTML(users,F.user,F.dept,'f')}
       <button class="btn" data-act="attFilter">Xem</button><div class="sp"></div>
       ${CAN.addShift()?'<button class="btn ghost" data-act="addShift">+ Thêm ca thủ công</button>':''}
     </div>
@@ -1087,10 +1109,10 @@ async function delShift(id){
 }
 
 /* ---- Tab Bảng lương ---- */
-async function computePayroll(from,to,userId){
+async function computePayroll(from,to,userId,dept){
   const {shifts,U}=await loadAll();
   const map={};
-  shifts.filter(s=>s.outAt&&inRange(s.inAt,from,to)&&(!userId||s.userId===userId)).sort((a,b)=>a.inAt.localeCompare(b.inAt)).forEach(s=>{
+  shifts.filter(s=>s.outAt&&inRange(s.inAt,from,to)&&(!userId||s.userId===userId)&&(!dept||normDept((U[s.userId]||{}).dept)===dept)).sort((a,b)=>a.inAt.localeCompare(b.inAt)).forEach(s=>{
     const u=U[s.userId];if(!u)return;
     const r=map[u.id]=map[u.id]||{u,hours:0,money:0,rates:new Set(),det:[]};
     const h=shiftHours(s);r.hours+=h;r.money+=shiftMoney(s);r.rates.add(+s.rate||0);
@@ -1121,14 +1143,14 @@ function payrollHTML(d){
 let LASTPAY=null;
 async function tabPay(){
   const {users}=await loadAll();
-  LASTPAY=await computePayroll(P.from,P.to,P.user);
+  LASTPAY=await computePayroll(P.from,P.to,P.user,P.dept);
   $('#tabBody').innerHTML=`
     <div class="sectionT">Bảng tính lương theo khoảng ngày</div>
     ${quickBtns('P')}
     <div class="filters" style="margin-top:10px">
       <div><label>Từ ngày</label><input type="date" id="pf" value="${P.from}"></div>
       <div><label>Đến ngày</label><input type="date" id="pt" value="${P.to}"></div>
-      <div style="min-width:200px"><label>Nhân sự</label><select id="pu">${staffOptions(users,P.user)}</select></div>
+      ${staffFilterHTML(users,P.user,P.dept,'p')}
       <button class="btn" data-act="payFilter">Tính</button><div class="sp"></div>
       <button class="btn ghost" data-act="payPrint">🖨️ In / Lưu PDF</button>
       <button class="btn green" data-act="payXlsx">⬇️ Xuất Excel</button>
@@ -1604,9 +1626,9 @@ const ACTS={
   checkin(){staffCheck('in')},checkout(){staffCheck('out')},
   tab(d){TAB=d.tab;renderAdmin()},
   viewShift(d){viewShift(d.id)},editShift(d){editShift(d.id)},addShift(){editShift(null)},delShift(d){delShift(d.id)},
-  attFilter(){F={from:$('#ff').value||today(),to:$('#ft').value||today(),user:$('#fu').value};if(F.from>F.to)[F.from,F.to]=[F.to,F.from];tabAtt()},
-  payFilter(){P={from:$('#pf').value||today(),to:$('#pt').value||today(),user:$('#pu').value};if(P.from>P.to)[P.from,P.to]=[P.to,P.from];tabPay()},
-  quick(d){const [a,b]=quickRange(d.k);if(d.t==='F'){F.noSk=false;F.from=a;F.to=b;F.user=$('#fu').value;tabAtt()}else{P.from=a;P.to=b;P.user=$('#pu').value;tabPay()}},
+  attFilter(){F={from:$('#ff').value||today(),to:$('#ft').value||today(),...readFilt('f')};if(F.from>F.to)[F.from,F.to]=[F.to,F.from];tabAtt()},
+  payFilter(){P={from:$('#pf').value||today(),to:$('#pt').value||today(),...readFilt('p')};if(P.from>P.to)[P.from,P.to]=[P.to,P.from];tabPay()},
+  quick(d){const [a,b]=quickRange(d.k);if(d.t==='F'){F={from:a,to:b,...readFilt('f')};tabAtt()}else{P={from:a,to:b,...readFilt('p')};tabPay()}},
   payPrint(){printPayroll()},payXlsx(){exportXlsx()},
   addUser(){editUser(null)},addMgr(){editUser(null,true)},editUser(d){editUser(d.id)},
   userHist(d){F={from:quickRange('month')[0],to:today(),user:d.id};TAB='att';renderAdmin()},
