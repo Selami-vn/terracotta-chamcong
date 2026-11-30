@@ -1267,7 +1267,7 @@ async function savePerms(){
   try{await fbDb.ref('perms').set(out);PERMS=out;PERM_DRAFT=clean(out);toast('Đã lưu phân quyền');renderPerms()}catch(x){alert('Không lưu được: '+(x.message||x))}
 }
 /* Bộ phận: chọn từ danh sách cố định. Tài khoản nội bộ có thêm Kế toán, Nhân sự, Văn phòng. */
-const DEPTS_TV=['Nhà hàng','Buồng phòng','Bếp'],DEPTS_NB=['Kế toán','Nhân sự','Văn phòng'];
+const DEPTS_TV=['Nhà hàng','Buồng phòng','Bếp','Bảo trì'],DEPTS_NB=['Kế toán','Nhân sự','Văn phòng'];
 const normDept=d=>{const t=String(d||'').trim();return [...DEPTS_TV,...DEPTS_NB].find(x=>x.toLowerCase()===t.toLowerCase())||t};
 function deptOptions(mgr,cur){
   const list=mgr?[...DEPTS_TV,...DEPTS_NB]:[...DEPTS_TV];const c=normDept(cur);
