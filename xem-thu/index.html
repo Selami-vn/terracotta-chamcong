@@ -568,7 +568,7 @@ function pickRooms(selected,opt={}){
 /* Lương khoán: phòng nhiều người cùng báo trong cùng ngày thì chia đều cho số người đó */
 function computeKhoan(shifts,U,from,to,userId,dept){
   const ks=shifts.filter(s=>s.kh&&inRange(s.inAt,from,to));
-  const who={};for(const s of ks){const d=ymd(s.inAt);for(const r of roomsOf(s)){const k=d+'|'+r;(who[k]=who[k]||new Set()).add(s.userId)}}
+  const who={};for(const s of ks){if(!s.khOk)continue;const d=ymd(s.inAt);for(const r of roomsOf(s)){const k=d+'|'+r;(who[k]=who[k]||new Set()).add(s.userId)}}
   const map={};
   for(const s of ks.sort((a,b)=>a.inAt.localeCompare(b.inAt))){
     const u=U[s.userId];if(!u)continue;if(userId&&u.id!==userId)continue;if(dept&&normDept(u.dept)!==dept)continue;
@@ -576,7 +576,7 @@ function computeKhoan(shifts,U,from,to,userId,dept){
     r.shifts++;const d=ymd(s.inAt),rate=+s.rate||+u.rate||0;r.rates.add(rate);
     const day=r.days[d]=r.days[d]||{rooms:[],credit:0,open:false};if(!s.outAt)day.open=true;
     const ok=!!s.khOk;if(!ok)day.pend=(day.pend||0)+roomsOf(s).length;
-    for(const rm of roomsOf(s)){if(day.rooms.includes(rm))continue;const n=who[d+'|'+rm].size;day.rooms.push(rm);r.reported++;(day.share=day.share||{})[rm]=n;
+    for(const rm of roomsOf(s)){if(day.rooms.includes(rm))continue;const n=ok?who[d+'|'+rm].size:1;day.rooms.push(rm);r.reported++;if(ok)(day.share=day.share||{})[rm]=n;
       if(ok){day.credit+=1/n;r.credit+=1/n;r.money+=rate/n}else r.pending++}
   }
   const rows=Object.values(map).sort((a,b)=>normDept(a.u.dept).localeCompare(normDept(b.u.dept))||a.u.name.localeCompare(b.u.name,'vi'));
@@ -1294,8 +1294,8 @@ async function tabKh(){
 /* Tính lại số phòng sau khi chia cho mọi ca khoán trong ngày, lưu vào ca để nhân viên xem được (nhân viên không đọc được ca người khác) */
 async function recalcKhDay(day){
   const ks=(await DB.all('shifts')).filter(s=>s.kh&&ymd(s.inAt)===day);
-  const who={};for(const s of ks)for(const r of new Set(roomsOf(s)))(who[r]=who[r]||new Set()).add(s.userId);
-  for(const s of ks){let c=0;for(const r of new Set(roomsOf(s)))c+=1/who[r].size;c=Math.round(c*100)/100;if(s.khCredit!==c){s.khCredit=c;await DB.put('shifts',s)}}
+  const who={};for(const s of ks)if(s.khOk)for(const r of new Set(roomsOf(s)))(who[r]=who[r]||new Set()).add(s.userId);
+  for(const s of ks){if(!s.khOk){if(s.khCredit!=null){delete s.khCredit;await DB.put('shifts',s)}continue}let c=0;for(const r of new Set(roomsOf(s)))c+=1/who[r].size;c=Math.round(c*100)/100;if(s.khCredit!==c){s.khCredit=c;await DB.put('shifts',s)}}
 }
 async function khConfirm(ids,undo){
   if(!CAN.khConfirm())return;
@@ -1530,9 +1530,8 @@ async function exportKhoan(){
   }catch(e){console.error(e);download(fname+'.xls',`<html><head><meta charset="utf-8"></head><body>${khPrintHTML().replace(/<img[^>]*>/g,'')}</body></html>`,'application/vnd.ms-excel')}
 }
 /* Tải PDF khổ A4 ngang trực tiếp (không qua hộp thoại in, mở ra là nằm ngang ngay) */
-async function exportKhoanPdf(){
-  const d=LASTKH;if(!d)return;
-  const pages=[hkMonthHTML(d),...LASTHK.filter(D=>D.groups.length).map(hkDayHTML)];
+async function exportKhoanPdf(){const d=LASTKH;if(!d)return;return pdfLandscape([hkMonthHTML(d),...LASTHK.filter(D=>D.groups.length).map(hkDayHTML)],`Luong-khoan-HK-${d.from}_${d.to}.pdf`)}
+async function pdfLandscape(pages,fname){
   toast('Đang tạo PDF…');
   try{
     if(!window.html2canvas)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
@@ -1543,12 +1542,15 @@ async function exportKhoanPdf(){
       box.innerHTML=`<div style="padding:24px 28px">${pages[i]}</div>`;
       await Promise.all([...box.querySelectorAll('img')].map(im=>im.complete?0:new Promise(r=>{im.onload=im.onerror=r})));
       const cv=await html2canvas(box.firstElementChild,{scale:2,backgroundColor:'#ffffff',useCORS:true});
-      const iw=W-2*M,ih=iw*cv.height/cv.width,sc=ih>H-2*M?(H-2*M)/ih:1;
-      if(i)pdf.addPage('a4','landscape');
-      pdf.addImage(cv.toDataURL('image/jpeg',0.92),'JPEG',M+(iw-iw*sc)/2,M,iw*sc,ih*sc);
+      const iw=W-2*M,pagePx=Math.floor(cv.width*(H-2*M)/iw); // trang dài thì cắt sang trang sau, không thu nhỏ chữ
+      for(let y=0,first=true;y<cv.height;y+=pagePx,first=false){
+        const h=Math.min(pagePx,cv.height-y),c=document.createElement('canvas');c.width=cv.width;c.height=h;c.getContext('2d').drawImage(cv,0,y,cv.width,h,0,0,cv.width,h);
+        if(i||!first)pdf.addPage('a4','landscape');
+        pdf.addImage(c.toDataURL('image/jpeg',0.92),'JPEG',M,M,iw,iw*h/cv.width);
+      }
     }
     box.remove();
-    download(`Luong-khoan-HK-${d.from}_${d.to}.pdf`,pdf.output('blob'));
+    download(fname,pdf.output('blob'));
   }catch(e){console.error(e);alert('Chưa tạo được PDF (kiểm tra mạng). Chị dùng nút In / Lưu PDF thay thế.')}
 }
 let LASTHK=[],KVIEW='tong';
@@ -1570,7 +1572,7 @@ async function tabPay(){
       <div><label>Đến ngày</label><input type="date" id="pt" value="${P.to}"></div>
       ${staffFilterHTML(users.filter(u=>!isKH(u)),P.user,P.dept,'p',true)}
       <button class="btn" data-act="payFilter">Tính</button><div class="sp"></div>
-      <button class="btn ghost" data-act="payPrint">🖨️ In / Lưu PDF</button>
+      <button class="btn ghost" data-act="payPrint">🖨️ In</button><button class="btn ghost" onclick="pdfLandscape([payrollHTML(LASTPAY)],'Bang-luong-'+LASTPAY.from+'_'+LASTPAY.to+'.pdf')">📄 Tải PDF</button>
       <button class="btn green" data-act="payXlsx">⬇️ Xuất Excel</button>
     </div>
     <div class="stats"><div class="stat"><div class="k">Số người</div><div class="v">${LASTPAY.rows.length}</div></div>
@@ -2081,7 +2083,7 @@ async function pvMain(){
   // trang ngoài: dựng dữ liệu mẫu 1 lần rồi mở 2 khung
   document.body.classList.add('pvshell');document.getElementById('pvbar').remove();
   document.getElementById('app').innerHTML='<div class="pvs-wait">Đang dựng dữ liệu mẫu, chờ khoảng 15–20 giây…</div>';
-  const PV_VER='20261207121840';if(window.__LS.getItem('pv_ver')!==PV_VER){['mock_db','mock_accounts'].forEach(k=>window.__LS.removeItem(k));try{Object.keys(localStorage).filter(k=>k.startsWith('mock_cur_')).forEach(k=>window.__LS.removeItem(k))}catch(e){}window.__LS.setItem('pv_ver',PV_VER)}
+  const PV_VER='20261207122209';if(window.__LS.getItem('pv_ver')!==PV_VER){['mock_db','mock_accounts'].forEach(k=>window.__LS.removeItem(k));try{Object.keys(localStorage).filter(k=>k.startsWith('mock_cur_')).forEach(k=>window.__LS.removeItem(k))}catch(e){}window.__LS.setItem('pv_ver',PV_VER)}
   await previewBoot();try{await fbAuth.signOut()}catch(e){}
   const cur={web:'ketoan',app:'khoan'};
   const frame=(side)=>{const f=document.createElement('iframe');f.className='pvs-frame';f.allow='camera; geolocation';f.src=location.pathname+'#pv-'+cur[side]+'-'+Date.now();return f};
