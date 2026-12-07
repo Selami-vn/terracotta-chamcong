@@ -130,6 +130,8 @@ label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
 .rlist{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.rlist span{background:#fff;border:1px solid var(--line);border-radius:8px;padding:3px 8px;font-weight:700;font-size:13px}
 .sheet.hk .hkdep{font-style:italic;font-size:13px;margin-top:4px}.sheet.hk .hkd{display:flex;justify-content:space-between;font-weight:700;margin:6px 0}
 .sheet.hk .hkdl{text-align:right;font-style:italic;margin-top:10px}.sign4{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;margin-top:8px;font-size:14px}.sign4 .sp4{height:70px}
+.hkpend{font-family:system-ui,sans-serif;font-size:13px;color:#b4530f;background:#fff4ec;border:1px dashed #f0a57a;border-radius:8px;padding:6px 10px;margin-top:8px}
+@media print{.hkpend{display:none}}
 .pbreak{page-break-after:always;height:1px}
 .rbox{background:#fbf7f3;border-radius:12px;padding:10px 12px;margin:8px 0}
 .hist{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}.hist .hrow{padding:7px 0;border-bottom:1px dashed var(--line)}.hist s{color:var(--muted)}
@@ -1340,9 +1342,12 @@ async function tabKhoan(){
 /* ---- Bảng lương khoán theo mẫu HK của Terracotta: mỗi ngày một bảng theo nhóm + trang tổng tháng ----
    Nhóm = những người cùng báo chung phòng trong ngày. Chỉ tính ca đã được xác nhận. */
 function khDays(shifts,U,from,to,userId,dept){
+  const all=shifts.filter(s=>s.kh&&inRange(s.inAt,from,to)&&U[s.userId]&&(!userId||s.userId===userId)&&(!dept||normDept(U[s.userId].dept)===dept));
   const ks=shifts.filter(s=>s.kh&&s.khOk&&inRange(s.inAt,from,to));
-  const days=[...new Set(ks.map(s=>ymd(s.inAt)))].sort();
+  const days=[...new Set(all.map(s=>ymd(s.inAt)))].sort();
   return days.map(day=>{
+    const pl=all.filter(s=>!s.khOk&&ymd(s.inAt)===day),pr=new Set();pl.forEach(s=>roomsOf(s).forEach(r=>pr.add(r)));
+    const pend={n:pr.size,people:new Set(pl.map(s=>s.userId)).size,khus:[...new Set([...pr].map(roomKhu))].sort()};
     const ur={},rate={};
     for(const s of ks.filter(x=>ymd(x.inAt)===day)){(ur[s.userId]=ur[s.userId]||new Set());roomsOf(s).forEach(r=>ur[s.userId].add(r));rate[s.userId]=+s.rate||+(U[s.userId]||{}).rate||0}
     const ids=Object.keys(ur).filter(id=>ur[id].size&&U[id]);
@@ -1358,8 +1363,8 @@ function khDays(shifts,U,from,to,userId,dept){
     if(dept)groups=groups.filter(g=>g.members.some(m=>normDept(m.u.dept)===dept));
     groups.sort((a,b)=>a.rooms[0].localeCompare(b.rooms[0]));
     const khus=[...new Set(groups.flatMap(g=>Object.keys(g.byKhu)))].sort();
-    return {day,groups,khus};
-  }).filter(d=>d.groups.length);
+    return {day,groups,khus,pend};
+  }).filter(d=>d.groups.length||d.pend.n);
 }
 const khSign=()=>Array.isArray(S.khSign)&&S.khSign.length?S.khSign:DEFAULT_SETTINGS.khSign;
 const dateLine=d=>{const x=new Date(d);return `${esc(S.khPlace||'Đà Lạt')}, ngày ${String(x.getDate()).padStart(2,'0')} tháng ${String(x.getMonth()+1).padStart(2,'0')} năm ${x.getFullYear()}`};
@@ -1376,6 +1381,7 @@ function hkDayHTML(D){
     <tbody>${P.map((m,i)=>`<tr><td class="c">${i+1}</td><td class="nw">${esc(m.u.name)}</td>${D.khus.map(k=>`<td class="c">${m.byKhu[k]||''}</td>`).join('')}<td class="c"><b>${m.rooms.length}</b></td>
       <td class="c">${fmtRoom(m.credit)}</td><td class="r">${money(m.rate)}</td><td></td><td class="r">${money(m.money)}</td><td class="det">${esc(roomsText(m.rooms))}${Math.abs(m.credit-m.rooms.length)>0.005?' <i>(có phòng làm chung, chia đều)</i>':''}</td></tr>`).join('')}
     <tr class="tot"><td></td><td class="c">Tổng</td>${D.khus.map(k=>`<td class="c">${tot[k]}</td>`).join('')}<td class="c">${tR}</td><td class="c">${fmtRoom(tC)}</td><td></td><td></td><td class="r">${money(tM)}</td><td></td></tr></tbody></table>
+    ${D.pend&&D.pend.n?`<div class="hkpend">⏳ Ngày này còn <b>${D.pend.n} phòng</b> (khu ${D.pend.khus.join(', ')}) của ${D.pend.people} người <b>chưa được xác nhận</b>, chưa đưa vào bảng. Xác nhận ở tab Phòng khoán rồi bấm Tính lại.</div>`:''}
     <div class="hkdl">${dateLine(D.day)}</div>${khSignHTML()}</div>`;
 }
 function hkMonthHTML(d){
@@ -1387,7 +1393,7 @@ function hkMonthHTML(d){
     ${d.pending?`<div style="font-size:12px;margin-top:4px;font-style:italic">Còn ${d.pending} phòng chưa xác nhận, chưa tính trong bảng này.</div>`:''}
     <div class="hkdl">${dateLine(d.to<today()?d.to:today())}</div>${khSignHTML()}</div>`;
 }
-const khPrintHTML=()=>[...LASTHK.map(hkDayHTML),hkMonthHTML(LASTKH)].join('<div class="pbreak"></div>');
+const khPrintHTML=()=>[...LASTHK.filter(D=>D.groups.length).map(hkDayHTML),hkMonthHTML(LASTKH)].join('<div class="pbreak"></div>');
 async function exportKhoan(){
   const d=LASTKH,days=LASTHK;if(!d)return;
   const fname=`Luong-khoan-HK-${d.from}_${d.to}`;
@@ -1405,7 +1411,7 @@ async function exportKhoan(){
     const signs=(ws,r,ncol)=>{const S4=khSign(),pos=[1,4,Math.max(7,ncol-3),Math.max(9,ncol-1)];
       ws.getCell(r,ncol-1).value=dateLine(d.to<today()?d.to:today()).replace(/&amp;/g,'&');ws.getCell(r,ncol-1).font={name:TNR,italic:true};
       S4.forEach(([t,n,c],i)=>{const col=pos[i];[[r+2,t,true],[r+8,n,true],[r+9,c,false]].forEach(([rr,v,b])=>{const x=ws.getCell(rr,col);x.value=v;x.font={name:TNR,bold:b}})})};
-    for(const D of days){
+    for(const D of days.filter(x=>x.groups.length)){
       const K=D.khus,P=hkPeople(D),nc=2+K.length+6,ws=wb.addWorksheet(D.day.slice(8,10)+'-'+D.day.slice(5,7));
       head(ws,nc,S.khTitle||'BẢNG TÍNH LƯƠNG HK LÀM THÊM GIỜ','Ngày: '+dmy(D.day),'Kỳ tính lương: '+d.range);
       hdrRow(ws,7,['Stt','Họ và tên',...K.map(k=>'Khu '+k),'Tổng số phòng','Số phòng tính lương','Tiền công /phòng','Tiền phụ cấp','Tiền công','Ghi chú (phòng đã dọn)']);
