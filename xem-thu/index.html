@@ -179,7 +179,7 @@ label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
 .rr{border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 0;font:inherit;font-weight:700;cursor:pointer;color:inherit}
 .rr.on{background:#00AC82;border-color:#00AC82;color:#fff}
 .rsum{margin-top:10px;font-size:13px;background:#fbf7f3;border-radius:10px;padding:8px 10px;max-height:90px;overflow:auto}
-.rsh{color:#b4530f}.khaps{max-height:220px;overflow:auto}
+.rsh{color:#A14C24;font-weight:700}.khaps{max-height:220px;overflow:auto}
 .rbox{background:#fbf7f3;border-radius:12px;padding:10px 12px;margin:8px 0}
 .hist{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}.hist .hrow{padding:7px 0;border-bottom:1px dashed var(--line)}.hist s{color:var(--muted)}
 .sksel{padding:4px 6px;font-size:13px;border-radius:8px;border:1px solid #F05F22;background:#fff7f2;color:var(--brown);width:auto;margin-top:2px}.odet[hidden]{display:none}
@@ -1256,7 +1256,7 @@ async function tabKh(){
   const cnt={};for(const s of day)for(const r of roomsOf(s))cnt[r]=(cnt[r]||0)+1;
   const shared=Object.keys(cnt).filter(r=>cnt[r]>1).sort();
   const canOk=day.filter(s=>s.outAt&&!s.khOk);
-  const rtxt=s=>Object.entries(roomsByKhu(roomsOf(s))).map(([k,rs])=>`<div><span class="muted">Khu ${k}:</span> ${rs.map(r=>cnt[r]>1?`<b class="rsh" title="${cnt[r]} người cùng báo">${r}×${cnt[r]}</b>`:r).join(', ')}</div>`).join('')||'<span class="muted">Chưa báo phòng</span>';
+  const rtxt=s=>Object.entries(roomsByKhu(roomsOf(s))).map(([k,rs])=>`<div><span class="muted">Khu ${k}:</span> ${rs.map(r=>cnt[r]>1?`<b class="rsh" title="${cnt[r]} người cùng báo, mỗi người tính 1/${cnt[r]} phòng">${r} (/${cnt[r]})</b>`:r).join(', ')}</div>`).join('')||'<span class="muted">Chưa báo phòng</span>';
   const st=s=>!s.outAt?'<span class="tag open">Đang làm</span>':s.khOk?`<span class="tag ok">Đã xác nhận</span><div class="muted sm">${esc(s.khOk.by||'')} · ${hm(s.khOk.at)} ${dm(s.khOk.at)}</div>`:'<span class="tag warn">Chờ xác nhận</span>';
   const act=s=>`<button class="btn ghost sm" onclick="editRooms('${s.id}')">Sửa phòng</button>${s.outAt&&!s.khOk?`<button class="btn sm green" onclick="khConfirm(['${s.id}'])">Xác nhận</button>`:''}${s.khOk?`<button class="btn ghost sm" onclick="khConfirm(['${s.id}'],true)">Bỏ xác nhận</button>`:''}`;
   $('#tabBody').innerHTML=`
@@ -1267,7 +1267,7 @@ async function tabKh(){
     <div class="stats"><div class="stat"><div class="k">Số người</div><div class="v">${new Set(day.map(s=>s.userId)).size}</div></div>
       <div class="stat"><div class="k">Phòng khác nhau</div><div class="v">${Object.keys(cnt).length}</div></div>
       <div class="stat"><div class="k">Phòng nhiều người cùng báo</div><div class="v">${shared.length}</div></div></div>
-    ${shared.length?`<p class="sm">Phòng nhiều người cùng báo (làm chung, tiền chia đều): <b>${shared.map(r=>r+'×'+cnt[r]).join(', ')}</b>. Nếu không phải làm chung thì bấm Sửa phòng để bỏ ở người không dọn.</p>`:''}
+    ${shared.length?`<p class="sm">Phòng nhiều người cùng báo (làm chung, tiền chia đều): <b class="rsh">${shared.map(r=>r+' (/'+cnt[r]+')').join(', ')}</b>. Nếu không phải làm chung thì bấm Sửa phòng để bỏ ở người không dọn.</p>`:''}
     <div class="mlist mob-only">${day.map(s=>{const u=U[s.userId]||{name:'(đã xoá)'};return `<div class="mcard"><div class="mh"><img class="avatar" src="${avatar(u)}" alt=""><div><b>${esc(u.name)}</b><div class="muted sm">${hm(s.inAt)} → ${s.outAt?hm(s.outAt):'…'} · ${roomsOf(s).length} phòng</div></div><div class="sp"></div><div style="text-align:right">${st(s)}</div></div>
       <div class="sm" style="margin-top:8px">${rtxt(s)}</div><div class="mf"><div class="sp"></div>${act(s)}</div></div>`}).join('')||'<p class="muted" style="text-align:center">Ngày này không có ca khoán.</p>'}</div>
     <div class="scroll desk-only"><table class="tbl"><thead><tr><th>Họ tên</th><th>Vào – ra</th><th class="r">Số phòng</th><th>Phòng đã báo</th><th>Trạng thái</th><th></th></tr></thead><tbody>
