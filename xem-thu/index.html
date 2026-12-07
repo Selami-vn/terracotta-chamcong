@@ -1446,7 +1446,7 @@ function hkDayHTML(D){
   const tR=P.reduce((a,m)=>a+m.rooms.length,0),tC=P.reduce((a,m)=>a+m.credit,0),tM=P.reduce((a,m)=>a+m.money,0);
   return `<div class="sheet hk"><div class="hd"><img src="${LOGO}" alt=""></div>
     <div class="hkdep">${esc(S.khDeptName||'Housekeeping Department')}</div><h2>${esc(S.khTitle||'BẢNG TÍNH LƯƠNG HK LÀM THÊM GIỜ')}</h2>
-    <div class="hkd"><span>Ngày: ${dmy(D.day)}</span><span>Tháng ${D.day.slice(5,7)}/${D.day.slice(0,4)}</span></div>
+    <div class="hkd"><span>Ngày: ${dmy(D.day)}</span><span>Kỳ tính lương: ${LASTKH?LASTKH.range:''}</span></div>
     <table><thead><tr><th>Stt</th><th>Họ và tên</th>${D.khus.map(k=>`<th>Khu ${k}</th>`).join('')}<th>Tổng số phòng</th><th>Số phòng tính lương</th><th>Tiền công /phòng</th><th>Tiền phụ cấp</th><th>Tiền công</th><th>Ghi chú (phòng đã dọn)</th></tr></thead>
     <tbody>${P.map((m,i)=>`<tr><td class="c">${i+1}</td><td class="nw">${esc(m.u.name)}</td>${D.khus.map(k=>`<td class="c">${m.byKhu[k]||''}</td>`).join('')}<td class="c"><b>${m.rooms.length}</b></td>
       <td class="c">${fmtRoom(m.credit)}</td><td class="r">${money(m.rate)}</td><td></td><td class="r">${money(m.money)}</td><td class="det">${esc(roomsText(m.rooms))}${Math.abs(m.credit-m.rooms.length)>0.005?' <i>(có phòng làm chung, chia đều)</i>':''}</td></tr>`).join('')}
@@ -1474,7 +1474,7 @@ async function exportKhoan(){
       ws.addImage(logo,{tl:{col:0,row:0},ext:{width:190,height:52}});ws.getRow(1).height=20;ws.getRow(2).height=20;ws.getRow(3).height=8;
       ws.getCell('A4').value=S.khDeptName||'Housekeeping Department';ws.getCell('A4').font={name:TNR,italic:true,size:11};
       ws.mergeCells(5,1,5,ncol);const t=ws.getCell(5,1);t.value=title;t.font={name:TNR,bold:true,size:16};t.alignment={horizontal:'center'};
-      ws.getCell(6,1).value=sub;ws.getCell(6,1).font={name:TNR,bold:true};if(right){ws.getCell(6,ncol-1).value=right;ws.getCell(6,ncol-1).font={name:TNR,bold:true}}
+      ws.getCell(6,1).value=sub;ws.getCell(6,1).font={name:TNR,bold:true};if(right){ws.mergeCells(6,ncol-2,6,ncol);const rc=ws.getCell(6,ncol-2);rc.value=right;rc.font={name:TNR,bold:true};rc.alignment={horizontal:'right'}}
     };
     const hdrRow=(ws,r,cells)=>{const row=ws.getRow(r);cells.forEach((v,i)=>{const c=row.getCell(i+1);c.value=v;c.font={name:TNR,bold:true};c.alignment={horizontal:'center',vertical:'middle',wrapText:true};c.border=B});row.height=36};
     const signs=(ws,r,ncol)=>{const S4=khSign(),pos=[1,4,Math.max(7,ncol-3),Math.max(9,ncol-1)];
@@ -1482,7 +1482,7 @@ async function exportKhoan(){
       S4.forEach(([t,n,c],i)=>{const col=pos[i];[[r+2,t,true],[r+8,n,true],[r+9,c,false]].forEach(([rr,v,b])=>{const x=ws.getCell(rr,col);x.value=v;x.font={name:TNR,bold:b}})})};
     for(const D of days){
       const K=D.khus,P=hkPeople(D),nc=2+K.length+6,ws=wb.addWorksheet(D.day.slice(8,10)+'-'+D.day.slice(5,7));
-      head(ws,nc,S.khTitle||'BẢNG TÍNH LƯƠNG HK LÀM THÊM GIỜ','Ngày: '+dmy(D.day),'Tháng '+D.day.slice(5,7)+'/'+D.day.slice(0,4));
+      head(ws,nc,S.khTitle||'BẢNG TÍNH LƯƠNG HK LÀM THÊM GIỜ','Ngày: '+dmy(D.day),'Kỳ tính lương: '+d.range);
       hdrRow(ws,7,['Stt','Họ và tên',...K.map(k=>'Khu '+k),'Tổng số phòng','Số phòng tính lương','Tiền công /phòng','Tiền phụ cấp','Tiền công','Ghi chú (phòng đã dọn)']);
       const cT=2+K.length+1,cS=cT+1,cR=cS+1,cP=cR+1,cM=cP+1,cN=cM+1,L=n=>ws.getColumn(n).letter;let r=8;
       P.forEach((m,i)=>{const row=ws.getRow(r);
@@ -2048,7 +2048,7 @@ async function pvMain(){
   // trang ngoài: dựng dữ liệu mẫu 1 lần rồi mở 2 khung
   document.body.classList.add('pvshell');document.getElementById('pvbar').remove();
   document.getElementById('app').innerHTML='<div class="pvs-wait">Đang dựng dữ liệu mẫu, chờ khoảng 15–20 giây…</div>';
-  const PV_VER='20261207113647';if(window.__LS.getItem('pv_ver')!==PV_VER){['mock_db','mock_accounts'].forEach(k=>window.__LS.removeItem(k));try{Object.keys(localStorage).filter(k=>k.startsWith('mock_cur_')).forEach(k=>window.__LS.removeItem(k))}catch(e){}window.__LS.setItem('pv_ver',PV_VER)}
+  const PV_VER='20261207113825';if(window.__LS.getItem('pv_ver')!==PV_VER){['mock_db','mock_accounts'].forEach(k=>window.__LS.removeItem(k));try{Object.keys(localStorage).filter(k=>k.startsWith('mock_cur_')).forEach(k=>window.__LS.removeItem(k))}catch(e){}window.__LS.setItem('pv_ver',PV_VER)}
   await previewBoot();try{await fbAuth.signOut()}catch(e){}
   const cur={web:'ketoan',app:'khoan'};
   const frame=(side)=>{const f=document.createElement('iframe');f.className='pvs-frame';f.allow='camera; geolocation';f.src=location.pathname+'#pv-'+cur[side]+'-'+Date.now();return f};
