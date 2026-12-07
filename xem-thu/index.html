@@ -1419,7 +1419,7 @@ async function tabKhoan(){
         <td class="sm" style="min-width:320px">${r.det.map(esc).join('<br>')}</td></tr>`).join('')||'<tr><td colspan="9" class="muted" style="text-align:center;padding:16px">Chưa có phòng nào được báo trong khoảng này.</td></tr>'}
       ${d.rows.length?`<tr class="tot"><td colspan="4"><b>Tổng</b></td><td class="r"><b>${d.reported}</b></td><td class="r"><b>${fmtRoom(d.credit)}</b></td><td></td><td class="r"><b>${money(d.money)}</b></td><td></td></tr>`:''}
     </tbody></table></div>`}
-    <p class="muted sm">In / Excel xuất theo mẫu bảng lương HK: mỗi ngày một trang, mỗi người một dòng, cuối cùng là trang tổng hợp tháng. Chỉ phòng đã được xác nhận mới tính tiền. Phòng tính lương: phòng nhiều người cùng báo trong một ngày thì chia đều (nhóm 4 người dọn 16 phòng → mỗi người 4 phòng). </p>`;
+    <p class="muted sm">In / Excel: trang 1 là bảng tổng hợp, các trang sau là bảng HK từng ngày (mỗi người một dòng). Chỉ phòng đã được xác nhận mới tính tiền. Phòng tính lương: phòng nhiều người cùng báo trong một ngày thì chia đều (nhóm 4 người dọn 16 phòng → mỗi người 4 phòng). </p>`;
 }
 /* ---- Bảng lương khoán theo mẫu HK của Terracotta: mỗi ngày một bảng theo nhóm + trang tổng tháng ----
    Nhóm = những người cùng báo chung phòng trong ngày. Chỉ tính ca đã được xác nhận. */
@@ -1475,7 +1475,7 @@ function hkMonthHTML(d){
     ${d.pending?`<div style="font-size:12px;margin-top:4px;font-style:italic">Còn ${d.pending} phòng chưa xác nhận, chưa tính trong bảng này.</div>`:''}
     <div class="hkdl">${dateLine(d.to<today()?d.to:today())}</div>${khSignHTML()}</div>`;
 }
-const khPrintHTML=()=>[...LASTHK.filter(D=>D.groups.length).map(hkDayHTML),hkMonthHTML(LASTKH)].join('<div class="pbreak"></div>');
+const khPrintHTML=()=>[hkMonthHTML(LASTKH),...LASTHK.filter(D=>D.groups.length).map(hkDayHTML)].join('<div class="pbreak"></div>');
 async function exportKhoan(){
   const d=LASTKH,days=LASTHK;if(!d)return;
   const fname=`Luong-khoan-HK-${d.from}_${d.to}`;
@@ -1493,6 +1493,20 @@ async function exportKhoan(){
     const signs=(ws,r,ncol)=>{const S4=khSign(),pos=[1,4,Math.max(7,ncol-3),Math.max(9,ncol-1)];
       ws.getCell(r,ncol-1).value=dateLine(d.to<today()?d.to:today()).replace(/&amp;/g,'&');ws.getCell(r,ncol-1).font={name:TNR,italic:true};
       S4.forEach(([t,n,c],i)=>{const col=pos[i];[[r+2,t,true],[r+8,n,true],[r+9,c,false]].forEach(([rr,v,b])=>{const x=ws.getCell(rr,col);x.value=v;x.font={name:TNR,bold:b}})})};
+    { // trang tổng tháng
+      const ws=wb.addWorksheet('Tong thang'),nc=11;
+      head(ws,nc,'TỔNG HỢP LƯƠNG KHOÁN PHÒNG',d.range,'');
+      hdrRow(ws,7,['Stt','Họ và tên','Bộ phận','Số ngày làm','Phòng tính lương','Tiền công /phòng','Tiền phụ cấp','Tiền công','STK','Ngân hàng','Ký nhận']);
+      let r=8;d.rows.forEach((x,i)=>{const row=ws.getRow(r);const rt=x.rates.size===1?[...x.rates][0]:null;
+        row.values=[i+1,x.u.name,x.u.dept||'',Object.values(x.days).filter(y=>y.credit>0).length,Math.round(x.credit*100)/100,rt,null,null,x.u.stk||'',x.u.bank||'',''];
+        row.getCell(8).value=rt!=null?{formula:`E${r}*F${r}+G${r}`,result:x.money}:x.money;
+        for(let c=1;c<=nc;c++){const y=row.getCell(c);y.border=B;y.font={name:TNR};y.alignment={vertical:'middle',horizontal:c===2?'left':'center'}}
+        [6,8].forEach(c=>row.getCell(c).numFmt='#,##0');row.getCell(9).numFmt='@';r++});
+      const tr=ws.getRow(r);tr.getCell(2).value='Tổng';tr.getCell(5).value={formula:`SUM(E8:E${r-1})`};tr.getCell(8).value={formula:`SUM(H8:H${r-1})`};tr.getCell(8).numFmt='#,##0';
+      for(let c=1;c<=nc;c++){const y=tr.getCell(c);y.border=B;y.font={name:TNR,bold:true};y.alignment={horizontal:'center'}}
+      ws.columns.forEach((c,i)=>c.width=[6,26,14,10,12,14,12,14,18,14,14][i]);
+      signs(ws,r+2,nc);
+    }
     for(const D of days.filter(x=>x.groups.length)){
       const K=D.khus,P=hkPeople(D),nc=2+K.length+6,ws=wb.addWorksheet(D.day.slice(8,10)+'-'+D.day.slice(5,7));
       head(ws,nc,S.khTitle||'BẢNG TÍNH LƯƠNG HK LÀM THÊM GIỜ','Ngày: '+dmy(D.day),'Kỳ tính lương: '+d.range);
@@ -1508,20 +1522,6 @@ async function exportKhoan(){
       [...K.map((_,ki)=>3+ki),cT,cS,cM].forEach(c=>tr.getCell(c).value={formula:`SUM(${L(c)}8:${L(c)}${r-1})`});tr.getCell(cM).numFmt='#,##0';
       for(let c=1;c<=nc;c++){const x=tr.getCell(c);x.border=B;x.font={name:TNR,bold:true};x.alignment={horizontal:'center'}}
       ws.columns.forEach((c,i)=>c.width=i===0?6:i===1?26:i===cN-1?46:i>=2&&i<2+K.length?9:14);
-      signs(ws,r+2,nc);
-    }
-    { // trang tổng tháng
-      const ws=wb.addWorksheet('Tong thang'),nc=11;
-      head(ws,nc,'TỔNG HỢP LƯƠNG KHOÁN PHÒNG',d.range,'');
-      hdrRow(ws,7,['Stt','Họ và tên','Bộ phận','Số ngày làm','Phòng tính lương','Tiền công /phòng','Tiền phụ cấp','Tiền công','STK','Ngân hàng','Ký nhận']);
-      let r=8;d.rows.forEach((x,i)=>{const row=ws.getRow(r);const rt=x.rates.size===1?[...x.rates][0]:null;
-        row.values=[i+1,x.u.name,x.u.dept||'',Object.values(x.days).filter(y=>y.credit>0).length,Math.round(x.credit*100)/100,rt,null,null,x.u.stk||'',x.u.bank||'',''];
-        row.getCell(8).value=rt!=null?{formula:`E${r}*F${r}+G${r}`,result:x.money}:x.money;
-        for(let c=1;c<=nc;c++){const y=row.getCell(c);y.border=B;y.font={name:TNR};y.alignment={vertical:'middle',horizontal:c===2?'left':'center'}}
-        [6,8].forEach(c=>row.getCell(c).numFmt='#,##0');row.getCell(9).numFmt='@';r++});
-      const tr=ws.getRow(r);tr.getCell(2).value='Tổng';tr.getCell(5).value={formula:`SUM(E8:E${r-1})`};tr.getCell(8).value={formula:`SUM(H8:H${r-1})`};tr.getCell(8).numFmt='#,##0';
-      for(let c=1;c<=nc;c++){const y=tr.getCell(c);y.border=B;y.font={name:TNR,bold:true};y.alignment={horizontal:'center'}}
-      ws.columns.forEach((c,i)=>c.width=[6,26,14,10,12,14,12,14,18,14,14][i]);
       signs(ws,r+2,nc);
     }
     const buf=await wb.xlsx.writeBuffer();download(fname+'.xlsx',new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
@@ -2057,7 +2057,7 @@ async function pvMain(){
   // trang ngoài: dựng dữ liệu mẫu 1 lần rồi mở 2 khung
   document.body.classList.add('pvshell');document.getElementById('pvbar').remove();
   document.getElementById('app').innerHTML='<div class="pvs-wait">Đang dựng dữ liệu mẫu, chờ khoảng 15–20 giây…</div>';
-  const PV_VER='20261207115754';if(window.__LS.getItem('pv_ver')!==PV_VER){['mock_db','mock_accounts'].forEach(k=>window.__LS.removeItem(k));try{Object.keys(localStorage).filter(k=>k.startsWith('mock_cur_')).forEach(k=>window.__LS.removeItem(k))}catch(e){}window.__LS.setItem('pv_ver',PV_VER)}
+  const PV_VER='20261207120457';if(window.__LS.getItem('pv_ver')!==PV_VER){['mock_db','mock_accounts'].forEach(k=>window.__LS.removeItem(k));try{Object.keys(localStorage).filter(k=>k.startsWith('mock_cur_')).forEach(k=>window.__LS.removeItem(k))}catch(e){}window.__LS.setItem('pv_ver',PV_VER)}
   await previewBoot();try{await fbAuth.signOut()}catch(e){}
   const cur={web:'ketoan',app:'khoan'};
   const frame=(side)=>{const f=document.createElement('iframe');f.className='pvs-frame';f.allow='camera; geolocation';f.src=location.pathname+'#pv-'+cur[side]+'-'+Date.now();return f};
@@ -2097,9 +2097,12 @@ async function previewBoot(){
     await DB.put('users',{id,name,username:makeUsername(name,used),role:'staff',type:'KH',active:true,dept:'Buồng phòng',rate:100000,bank:'MBbank',phone,_newPw:'123456',mustChange:false,createdAt:new Date().toISOString()})}
   const day=(n,h,m)=>{const d=new Date();d.setDate(d.getDate()-n);d.setHours(h,m,0,0);return d.toISOString()};
   const K42=ROOM_KHU['42'],K43=ROOM_KHU['43'],K30=ROOM_KHU['30'];
-  const plan=[[2,[0,1],K42,true],[2,[2,3],K43.slice(0,12),true],[1,[0,1],K30.slice(0,10),false],[1,[2],K43.slice(0,6),false],[1,[3],K43.slice(6,12),false]];
+  const K50=ROOM_KHU['50'],K51=ROOM_KHU['51'],K60=ROOM_KHU['60'],K61=ROOM_KHU['61'],K31=ROOM_KHU['31'];
+  const plan=[[4,[0],K50.slice(0,8),true],[4,[1],K50.slice(8).concat(K51.slice(0,3)),true],[4,[2,3],K60.slice(0,12),true],
+    [3,[0,1,2],K61.slice(0,9),true],[3,[3],K31.slice(0,10),true],[3,[1],K51.slice(3,9),true],
+    [2,[0,1],K42,true],[2,[2,3],K43.slice(0,12),true],[1,[0,1],K30.slice(0,10),false],[1,[2],K43.slice(0,6),false],[1,[3],K43.slice(6,12),false]];
   for(const [n,who,rooms,ok] of plan)for(const i of who){await DB.put('shifts',{id:uid(),userId:khs[i],inAt:day(n,8,5+i),outAt:day(n,15,40+i),rate:100000,kh:true,rooms:rooms.slice(),pin:false,pout:false,createdAt:day(n,8,5),...(ok?{khOk:{by:'Lê Thị Anh Thư',at:day(n,17,30)}}:{})})}
-  for(const n of [1,2])await recalcKhDay(ymd(new Date(day(n,8,0))));
+  for(const n of [1,2,3,4])await recalcKhDay(ymd(new Date(day(n,8,0))));
   const st=await val('staff');const up={};for(const k in st)up['staff/'+k+'/mustChange']=false;await fbDb.ref().update(up);
   await fbAuth.signOut();ME=null;
   const _pa=document.getElementById('pvacc');if(_pa)_pa.style.display='block';
