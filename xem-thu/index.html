@@ -180,6 +180,7 @@ label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
 .rr.on{background:#00AC82;border-color:#00AC82;color:#fff}
 .rsum{margin-top:10px;font-size:13px;background:#fbf7f3;border-radius:10px;padding:8px 10px;max-height:90px;overflow:auto}
 .rsh{color:#A14C24;font-weight:700}.khaps{max-height:220px;overflow:auto}
+.stats.s4{grid-template-columns:repeat(4,1fr)}@media(max-width:700px){.stats.s4{grid-template-columns:1fr 1fr}}
 .stat.click{cursor:pointer}.stat.click:hover{border-color:var(--brown)}
 .rlist{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.rlist span{background:#fff;border:1px solid var(--line);border-radius:8px;padding:3px 8px;font-weight:700;font-size:13px}
 .sheet.hk .hkdep{font-style:italic;font-size:13px;margin-top:4px}.sheet.hk .hkd{display:flex;justify-content:space-between;font-weight:700;margin:6px 0}
@@ -1401,14 +1402,16 @@ async function tabKhoan(){
       <button class="btn ghost" data-act="khPrint">🖨️ In / Lưu PDF</button>
       <button class="btn green" data-act="khXlsx">⬇️ Xuất Excel</button>
     </div>
-    <div class="stats"><div class="stat"><div class="k">Số người</div><div class="v">${d.rows.length}</div></div>
-      <div class="stat"><div class="k">Phòng đã báo</div><div class="v">${d.reported}</div></div>
+    <div class="stats s4"><div class="stat"><div class="k">Số người</div><div class="v">${d.rows.length}</div></div>
+      <div class="stat"><div class="k">Số ngày tính lương</div><div class="v">${LASTHK.filter(D=>D.groups.length).length}</div></div>
       <div class="stat"><div class="k">Phòng tính lương (đã xác nhận)</div><div class="v">${fmtRoom(d.credit)}</div></div>
       <div class="stat"><div class="k">Tổng tiền khoán</div><div class="v">${money(d.money)}đ</div></div></div>
     ${d.pending?`<div class="hint">⏳ Còn <b>${d.pending} phòng</b> chưa được xác nhận nên chưa tính tiền. ${CAN.khConfirm()?'Vào tab <b>Phòng khoán</b> để xác nhận.':'Chờ người xác nhận phòng khoán duyệt.'}</div>`:''}
     ${kUsers.length?'':'<div class="hint">Chưa có nhân sự khoán. Vào tab Nhân sự → Sửa (hoặc Thêm nhân sự) → ô Loại chọn <b>KH – Khoán phòng</b>, nhập tiền công / phòng.</div>'}
-    <div class="usub" style="margin:4px 0 12px">${[['tong','Tổng theo người'],['ngay',`Bảng HK theo ngày (${LASTHK.length})`]].map(([k,l])=>`<button class="btn sm ${KVIEW===k?'':'ghost'}" onclick="KVIEW='${k}';tabKhoan()">${l}</button>`).join('')}</div>
-    ${KVIEW==='ngay'?`<div class="sheetwrap show" style="overflow:auto">${LASTHK.map(hkDayHTML).join('<div style="height:24px"></div>')||'<p class="muted">Chưa có ngày nào có phòng đã xác nhận.</p>'}</div>`:`
+    <div class="usub" style="margin:4px 0 12px">${[['tong','Tổng theo người'],['ngay',`Bảng HK theo ngày (${LASTHK.filter(D=>D.groups.length).length})`]].map(([k,l])=>`<button class="btn sm ${KVIEW===k?'':'ghost'}" onclick="KVIEW='${k}';tabKhoan()">${l}</button>`).join('')}</div>
+    ${KVIEW==='ngay'?`<p class="muted sm" style="margin:0 0 8px">Mẫu bảng lương HK tính theo từng ngày: mỗi ngày có phòng đã xác nhận là một bảng.</p>
+      ${LASTHK.filter(D=>!D.groups.length).map(D=>`<div class="hkpend" style="margin:0 0 8px">⏳ Ngày ${dmy(D.day)}: ${D.pend.n} phòng (khu ${D.pend.khus.join(', ')}) của ${D.pend.people} người chưa được xác nhận nên chưa có bảng.</div>`).join('')}
+      <div class="sheetwrap show" style="overflow:auto">${LASTHK.filter(D=>D.groups.length).map(hkDayHTML).join('<div style="height:24px"></div>')||'<p class="muted">Chưa có ngày nào có phòng đã xác nhận.</p>'}</div>`:`
     <div class="mlist mob-only">${d.rows.map((r,i)=>`<div class="mcard"><div class="mh"><img class="avatar" src="${avatar(r.u)}" alt=""><div><b>${i+1}. ${esc(r.u.name)}</b><div class="muted sm">${esc(r.u.dept||'')} · ${r.shifts} ca</div></div><div class="sp"></div><div style="text-align:right"><b>${money(r.money)}đ</b><div class="muted sm">${fmtRoom(r.credit)} phòng</div></div></div>
       <div class="muted sm" style="margin-top:8px;white-space:pre-line">${r.det.map(esc).join('\n')}</div></div>`).join('')||'<p class="muted" style="text-align:center">Chưa có phòng nào được báo trong khoảng này.</p>'}</div>
     <div class="scroll desk-only"><table class="tbl"><thead><tr><th>Stt</th><th>Họ tên</th><th>Bộ phận</th><th class="r">Số ca</th><th class="r">Phòng đã báo</th><th class="r">Phòng tính lương</th><th class="r">Đơn giá/phòng</th><th class="r">Thành tiền</th><th>Chi tiết phòng theo ngày</th></tr></thead><tbody>
@@ -2054,7 +2057,7 @@ async function pvMain(){
   // trang ngoài: dựng dữ liệu mẫu 1 lần rồi mở 2 khung
   document.body.classList.add('pvshell');document.getElementById('pvbar').remove();
   document.getElementById('app').innerHTML='<div class="pvs-wait">Đang dựng dữ liệu mẫu, chờ khoảng 15–20 giây…</div>';
-  const PV_VER='20261207115408';if(window.__LS.getItem('pv_ver')!==PV_VER){['mock_db','mock_accounts'].forEach(k=>window.__LS.removeItem(k));try{Object.keys(localStorage).filter(k=>k.startsWith('mock_cur_')).forEach(k=>window.__LS.removeItem(k))}catch(e){}window.__LS.setItem('pv_ver',PV_VER)}
+  const PV_VER='20261207115754';if(window.__LS.getItem('pv_ver')!==PV_VER){['mock_db','mock_accounts'].forEach(k=>window.__LS.removeItem(k));try{Object.keys(localStorage).filter(k=>k.startsWith('mock_cur_')).forEach(k=>window.__LS.removeItem(k))}catch(e){}window.__LS.setItem('pv_ver',PV_VER)}
   await previewBoot();try{await fbAuth.signOut()}catch(e){}
   const cur={web:'ketoan',app:'khoan'};
   const frame=(side)=>{const f=document.createElement('iframe');f.className='pvs-frame';f.allow='camera; geolocation';f.src=location.pathname+'#pv-'+cur[side]+'-'+Date.now();return f};
