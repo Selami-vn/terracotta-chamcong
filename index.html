@@ -118,14 +118,19 @@ label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
 .shpick button b{font-size:20px}.shpick button span{font-size:12px;color:var(--muted)}.shpick button i{font-style:normal;font-size:11px;color:#008a68}
 .shpick button.on{background:#00AC82;color:#fff;border-color:#00AC82}.shpick button.on span,.shpick button.on i{color:#fff}
 .odet{margin-top:10px}
-.rfl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}.rfl>span{width:48px}
-.rk{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer;position:relative;color:inherit}
-.rk.on{border-color:var(--brown);background:#fbf1ea;color:var(--brown);font-weight:700}.rk i{font-style:normal;background:#00AC82;color:#fff;border-radius:8px;font-size:10px;padding:0 5px;margin-left:4px}
-.rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;max-height:40vh;overflow:auto}
-.rr{border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 0;font:inherit;font-weight:700;cursor:pointer;color:inherit}
+.rfl{display:grid;grid-template-columns:46px repeat(4,1fr);gap:5px;align-items:center;margin-bottom:5px}.rfl>span{white-space:nowrap}
+.rk{border:1px solid var(--line);background:#fff;border-radius:9px;padding:6px 2px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;position:relative;color:inherit;white-space:nowrap;min-width:0}
+.rk.on{border-color:var(--brown);background:#fbf1ea;color:var(--brown);font-weight:700}.rk i{font-style:normal;background:#00AC82;color:#fff;border-radius:8px;font-size:10px;padding:0 4px;margin-left:3px;vertical-align:1px}
+.rgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;max-height:38vh;overflow:auto}@media(min-width:560px){.rgrid{grid-template-columns:repeat(8,1fr)}}
+.rr{border:1px solid var(--line);background:#fff;border-radius:9px;padding:9px 0;font:inherit;font-size:14px;font-weight:700;cursor:pointer;color:inherit;min-width:0}
 .rr.on{background:#00AC82;border-color:#00AC82;color:#fff}
 .rsum{margin-top:10px;font-size:13px;background:#fbf7f3;border-radius:10px;padding:8px 10px;max-height:90px;overflow:auto}
 .rsh{color:#A14C24;font-weight:700}.khaps{max-height:220px;overflow:auto}
+.stat.click{cursor:pointer}.stat.click:hover{border-color:var(--brown)}
+.rlist{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.rlist span{background:#fff;border:1px solid var(--line);border-radius:8px;padding:3px 8px;font-weight:700;font-size:13px}
+.sheet.hk .hkdep{font-style:italic;font-size:13px;margin-top:4px}.sheet.hk .hkd{display:flex;justify-content:space-between;font-weight:700;margin:6px 0}
+.sheet.hk .hkdl{text-align:right;font-style:italic;margin-top:10px}.sign4{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;margin-top:8px;font-size:14px}.sign4 .sp4{height:70px}
+.pbreak{page-break-after:always;height:1px}
 .rbox{background:#fbf7f3;border-radius:12px;padding:10px 12px;margin:8px 0}
 .hist{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}.hist .hrow{padding:7px 0;border-bottom:1px dashed var(--line)}.hist s{color:var(--muted)}
 .sksel{padding:4px 6px;font-size:13px;border-radius:8px;border:1px solid #F05F22;background:#fff7f2;color:var(--brown);width:auto;margin-top:2px}.odet[hidden]{display:none}
@@ -426,7 +431,8 @@ const DEFAULT_SETTINGS={id:'settings',
   addr2:'Phường Xuân Hương - Đà Lạt, Lâm Đồng',
   title:'BẢNG TÍNH LƯƠNG SINH VIÊN LÀM THÊM GIỜ',
   roundMin:1, v2:true, geoOn:true, geoMode:'block', geoLat:11.8948927, geoLng:108.4380538, geoRadius:500, capOn:true, shiftSplit:'12:00', cap1:'14:00', cap2:'22:00', defaultRate:35000, defaultDept:'Nhà hàng', defaultBank:'MBbank', maxShiftHours:14,
-  signers:['Người Lập','Kiểm Tra','Giám sát','Ký duyệt'], signerNames:['','','','']};
+  signers:['Người Lập','Kiểm Tra','Giám sát','Ký duyệt'], signerNames:['','','',''],khDeptName:'Housekeeping Department',khTitle:'BẢNG TÍNH LƯƠNG HK LÀM THÊM GIỜ',khPlace:'Đà Lạt',
+  khSign:[['Người lập bảng','Lê Thị Anh Thư','TBP Lưu Trú'],['Giám Sát','Đặng Tấn Được','TBP Nhân Sự'],['Chấp Thuận','Lê Thị Minh Nguyệt','Giám Đốc Điều Hành'],['Chấp Thuận','Nguyễn Tiến Thành','Tổng Giám Đốc']]};
 let S={...DEFAULT_SETTINGS};
 let ME=null, TAB='att', TIMER=null;
 let F={from:today(),to:today(),user:''};          // bộ lọc tab Chấm công
@@ -450,14 +456,14 @@ function pickRooms(selected,opt={}){
   return new Promise(res=>{
     const sel=new Set((selected||[]).map(String));let khu=[...sel].map(roomKhu).find(Boolean)||KHU_LIST[0];
     const floors=[...new Set(KHU_LIST.map(k=>k[0]))];
-    const m=modal(`<h3>${opt.title||'Phòng đã dọn'}</h3><p class="muted sm">${opt.hint||'Chọn khu rồi tick các phòng đã dọn. Làm chung nhóm thì mỗi người đều tick các phòng của nhóm, tiền sẽ chia đều.'}</p>
-      <div class="row" style="gap:8px;margin:6px 0 10px;flex-wrap:nowrap"><input id="rq" inputmode="numeric" placeholder="Gõ số phòng rồi Enter, vd 4201" style="flex:1;min-width:0"><button class="btn ghost sm" id="rqa">Thêm</button></div>
+    const m=modal(`<h3>${opt.title||'Phòng đã dọn'}</h3><p class="muted sm" style="margin:2px 0 6px">${opt.hint||'Chọn khu rồi tick phòng đã dọn. Làm chung nhóm thì ai cũng tick phòng của nhóm.'}</p>
+      <div class="row" style="gap:8px;margin:6px 0 10px;flex-wrap:nowrap"><input id="rq" inputmode="numeric" placeholder="Gõ số phòng, vd 4201" style="flex:1;min-width:0"><button class="btn ghost sm" id="rqa">Thêm</button></div>
       <div id="rkhu"></div><div class="row" style="margin:10px 0 6px"><b id="rkt"></b><div class="sp"></div><button class="btn ghost sm" id="rall"></button></div>
       <div id="rgrid" class="rgrid"></div>
       <div class="rsum" id="rsum"></div>
       <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn ghost" data-x="close">Huỷ</button><button class="btn green" id="rok"></button></div>`);
     const draw=()=>{
-      $('#rkhu',m).innerHTML=floors.map(f=>`<div class="rfl"><span class="muted sm">Tầng ${f}</span>${KHU_LIST.filter(k=>k[0]===f).map(k=>{const n=ROOM_KHU[k].filter(r=>sel.has(r)).length;return `<button class="rk ${k===khu?'on':''}" data-k="${k}">Khu ${k}${n?`<i>${n}</i>`:''}</button>`}).join('')}</div>`).join('');
+      $('#rkhu',m).innerHTML='<div class="muted sm" style="margin-bottom:4px">Chọn khu:</div>'+floors.map(f=>`<div class="rfl"><span class="muted sm">Tầng ${f}</span>${KHU_LIST.filter(k=>k[0]===f).map(k=>{const n=ROOM_KHU[k].filter(r=>sel.has(r)).length;return `<button class="rk ${k===khu?'on':''}" data-k="${k}">${k}${n?`<i>${n}</i>`:''}</button>`}).join('')}</div>`).join('');
       const rs=ROOM_KHU[khu],all=rs.every(r=>sel.has(r));
       $('#rkt',m).textContent=`Khu ${khu} · ${rs.length} phòng`;$('#rall',m).textContent=all?'Bỏ chọn cả khu':'Chọn cả khu';$('#rall',m).dataset.all=all?'1':'';
       $('#rgrid',m).innerHTML=rs.map(r=>`<button class="rr ${sel.has(r)?'on':''}" data-r="${r}">${r}</button>`).join('');
@@ -1113,8 +1119,8 @@ async function tabAtt(){
     ${noSk.length&&CAN.editShift()?`<div class="hint row" style="margin-top:14px"><span>🕒 Có <b>${noSk.length} ca</b> chấm trước khi có chọn ca, đang tính theo giờ chốt cũ. Chọn lại ca cho từng ca để tính lương theo khung ca.</span><div class="sp"></div>
       ${F.noSk?'<button class="btn ghost sm" data-act="noSk" data-v="0">Bỏ lọc</button>':'<button class="btn sm" data-act="noSk" data-v="1">Xem các ca chưa chọn ca</button>'}</div>`:''}
     <div class="sectionT">Đang trong ca (${open.length})</div>
-    ${(()=>{const by={};for(const s of open){const d=normDept((U[s.userId]||{}).dept)||'Khác';(by[d]=by[d]||[]).push(s)}
-      const ds=ownDept()?[normDept(ME.dept)]:[...DEPTS_TV,...Object.keys(by).filter(d=>!DEPTS_TV.includes(d))];
+    ${(()=>{const by={};for(const s of open){const d=s.kh?'Khoán phòng':normDept((U[s.userId]||{}).dept)||'Khác';(by[d]=by[d]||[]).push(s)}
+      const ds=ownDept()?[normDept(ME.dept),...(by['Khoán phòng']?['Khoán phòng']:[])]:[...DEPTS_TV,'Khoán phòng',...Object.keys(by).filter(d=>!DEPTS_TV.includes(d)&&d!=='Khoán phòng')];
       const chip=s=>{const u=U[s.userId]||{};const late=nowMs-new Date(s.inAt)>maxMs;
         return `<div class="chip" data-act="viewShift" data-id="${s.id}"><img src="${PH['s:'+s.id+':in']||avatar(u)}" data-ph="${s.pin?s.id+'|in':''}" alt=""><span><b>${esc(u.name)}</b> <span class="muted sm">vào ${hm(s.inAt)} ${dm(s.inAt)}</span> ${late?'<span class="tag warn">Quên check-out?</span>':''}</span></div>`};
       return `<div class="odepts">${ds.map(d=>{const L=by[d]||[],nl=L.filter(s=>nowMs-new Date(s.inAt)>maxMs).length;
@@ -1189,7 +1195,7 @@ async function tabKh(){
     <div class="filters" style="margin-top:10px"><div><label>Ngày</label><input type="date" value="${KHDAY}" onchange="KHDAY=this.value||today();tabKh()"></div>
       <div class="sp"></div>${canOk.length?`<button class="btn green" onclick="khConfirm(${esc(JSON.stringify(canOk.map(s=>s.id)))})">✓ Xác nhận tất cả ${canOk.length} ca ngày ${dm(KHDAY)}</button>`:''}</div>
     <div class="stats"><div class="stat"><div class="k">Số người</div><div class="v">${new Set(day.map(s=>s.userId)).size}</div></div>
-      <div class="stat"><div class="k">Phòng khác nhau</div><div class="v">${Object.keys(cnt).length}</div></div>
+      <div class="stat click" onclick="showDayRooms('${KHDAY}')" title="Bấm để xem danh sách phòng"><div class="k">Phòng đã dọn (bấm để xem)</div><div class="v">${Object.keys(cnt).length}</div></div>
       <div class="stat"><div class="k">Phòng nhiều người cùng báo</div><div class="v">${shared.length}</div></div></div>
     ${shared.length?`<p class="sm">Phòng nhiều người cùng báo (làm chung, tiền chia đều): <b class="rsh">${shared.map(r=>r+' (/'+cnt[r]+')').join(', ')}</b>. Nếu không phải làm chung thì bấm Sửa phòng để bỏ ở người không dọn.</p>`:''}
     <div class="mlist mob-only">${day.map(s=>{const u=U[s.userId]||{name:'(đã xoá)'};return `<div class="mcard"><div class="mh"><img class="avatar" src="${avatar(u)}" alt=""><div><b>${esc(u.name)}</b><div class="muted sm">${hm(s.inAt)} → ${s.outAt?hm(s.outAt):'…'} · ${roomsOf(s).length} phòng</div></div><div class="sp"></div><div style="text-align:right">${st(s)}</div></div>
@@ -1291,7 +1297,7 @@ let K={from:mStart(),to:today(),user:'',dept:''};let LASTKH=null;
 const paySub=()=>`<div class="usub" style="margin-top:14px">${[['gio','Theo giờ (thời vụ, thực tập)'],['khoan','Khoán phòng']].map(([k,l])=>`<button class="btn sm ${PSUB===k?'':'ghost'}" data-act="psub" data-k="${k}">${l}</button>`).join('')}</div>`;
 async function tabKhoan(){
   const {users,shifts,U}=await loadAll();
-  LASTKH=computeKhoan(shifts,U,K.from,K.to,K.user,K.dept);const d=LASTKH;
+  LASTKH=computeKhoan(shifts,U,K.from,K.to,K.user,K.dept);const d=LASTKH;LASTHK=khDays(shifts,U,K.from,K.to,K.user,K.dept);
   const kUsers=users.filter(u=>isKH(u));
   $('#tabBody').innerHTML=`${paySub()}
     <div class="sectionT">Lương khoán phòng theo khoảng ngày</div>
@@ -1310,36 +1316,129 @@ async function tabKhoan(){
       <div class="stat"><div class="k">Tổng tiền khoán</div><div class="v">${money(d.money)}đ</div></div></div>
     ${d.pending?`<div class="hint">⏳ Còn <b>${d.pending} phòng</b> chưa được xác nhận nên chưa tính tiền. ${CAN.khConfirm()?'Vào tab <b>Phòng khoán</b> để xác nhận.':'Chờ người xác nhận phòng khoán duyệt.'}</div>`:''}
     ${kUsers.length?'':'<div class="hint">Chưa có nhân sự khoán. Vào tab Nhân sự → Sửa (hoặc Thêm nhân sự) → ô Loại chọn <b>KH – Khoán phòng</b>, nhập tiền công / phòng.</div>'}
+    <div class="usub" style="margin:4px 0 12px">${[['tong','Tổng theo người'],['ngay',`Bảng HK theo ngày (${LASTHK.length})`]].map(([k,l])=>`<button class="btn sm ${KVIEW===k?'':'ghost'}" onclick="KVIEW='${k}';tabKhoan()">${l}</button>`).join('')}</div>
+    ${KVIEW==='ngay'?`<div class="sheetwrap show" style="overflow:auto">${LASTHK.map(hkDayHTML).join('<div style="height:24px"></div>')||'<p class="muted">Chưa có ngày nào có phòng đã xác nhận.</p>'}</div>`:`
     <div class="mlist mob-only">${d.rows.map((r,i)=>`<div class="mcard"><div class="mh"><img class="avatar" src="${avatar(r.u)}" alt=""><div><b>${i+1}. ${esc(r.u.name)}</b><div class="muted sm">${esc(r.u.dept||'')} · ${r.shifts} ca</div></div><div class="sp"></div><div style="text-align:right"><b>${money(r.money)}đ</b><div class="muted sm">${fmtRoom(r.credit)} phòng</div></div></div>
       <div class="muted sm" style="margin-top:8px;white-space:pre-line">${r.det.map(esc).join('\n')}</div></div>`).join('')||'<p class="muted" style="text-align:center">Chưa có phòng nào được báo trong khoảng này.</p>'}</div>
     <div class="scroll desk-only"><table class="tbl"><thead><tr><th>Stt</th><th>Họ tên</th><th>Bộ phận</th><th class="r">Số ca</th><th class="r">Phòng đã báo</th><th class="r">Phòng tính lương</th><th class="r">Đơn giá/phòng</th><th class="r">Thành tiền</th><th>Chi tiết phòng theo ngày</th></tr></thead><tbody>
       ${d.rows.map((r,i)=>`<tr><td>${i+1}</td><td class="nw"><b>${esc(r.u.name)}</b></td><td>${esc(r.u.dept||'')}</td><td class="r">${r.shifts}</td><td class="r">${r.reported}</td><td class="r"><b>${fmtRoom(r.credit)}</b></td><td class="r">${r.rates.size===1?money([...r.rates][0]):'Nhiều mức'}</td><td class="r"><b>${money(r.money)}</b></td>
         <td class="sm" style="min-width:320px">${r.det.map(esc).join('<br>')}</td></tr>`).join('')||'<tr><td colspan="9" class="muted" style="text-align:center;padding:16px">Chưa có phòng nào được báo trong khoảng này.</td></tr>'}
       ${d.rows.length?`<tr class="tot"><td colspan="4"><b>Tổng</b></td><td class="r"><b>${d.reported}</b></td><td class="r"><b>${fmtRoom(d.credit)}</b></td><td></td><td class="r"><b>${money(d.money)}</b></td><td></td></tr>`:''}
-    </tbody></table></div>
-    <p class="muted sm">Chỉ phòng đã được xác nhận mới tính tiền. Phòng tính lương: phòng nhiều người cùng báo trong một ngày thì chia đều (nhóm 4 người dọn 16 phòng → mỗi người 4 phòng). </p>`;
+    </tbody></table></div>`}
+    <p class="muted sm">In / Excel xuất đúng mẫu bảng lương HK: mỗi ngày một trang theo nhóm, cuối cùng là trang tổng hợp tháng. Chỉ phòng đã được xác nhận mới tính tiền. Phòng tính lương: phòng nhiều người cùng báo trong một ngày thì chia đều (nhóm 4 người dọn 16 phòng → mỗi người 4 phòng). </p>`;
 }
-function khoanHTML(d){
-  return `<div class="sheet"><div class="hd"><img src="${LOGO}" alt=""><div class="co"><b>${esc(S.company)}</b><br>${esc(S.addr1)}<br>${esc(S.addr2)}</div></div>
-    <h2>BẢNG TÍNH LƯƠNG KHOÁN PHÒNG</h2><div class="sub">${d.range}</div>
-    <table><thead><tr><th>Stt</th><th>Họ và tên</th><th>Bộ phận</th><th>Số ca</th><th>Phòng đã báo</th><th>Phòng tính lương</th><th>Đơn giá/phòng</th><th>Thành tiền</th><th>Chi tiết phòng theo ngày</th><th>STK</th><th>Ngân hàng</th></tr></thead><tbody>
-    ${d.rows.map((r,i)=>`<tr><td class="c">${i+1}</td><td>${esc(r.u.name)}</td><td class="c">${esc(r.u.dept||'')}</td><td class="c">${r.shifts}</td><td class="c">${r.reported}</td><td class="c">${fmtRoom(r.credit)}</td><td class="r">${r.rates.size===1?money([...r.rates][0]):'Nhiều mức'}</td><td class="r">${money(r.money)}</td><td class="det">${r.det.map(esc).join('<br>')}</td><td>${esc(r.u.stk||'')}</td><td class="c">${esc(r.u.bank||'')}</td></tr>`).join('')||'<tr><td colspan="11" class="c" style="padding:14px">Chưa có phòng nào được báo.</td></tr>'}
-    <tr class="tot"><td colspan="4" class="c">Tổng</td><td class="c">${d.reported}</td><td class="c">${fmtRoom(d.credit)}</td><td></td><td class="r">${money(d.money)}</td><td></td><td></td><td></td></tr></tbody></table>
-    <div style="font-size:12px;margin-top:4px;font-style:italic">Phòng nhiều người cùng báo trong một ngày được chia đều cho số người cùng dọn.</div>
-    <div class="sign">${S.signers.map((t,i)=>`<div><b>${esc(t)}</b>${esc(S.signerNames[i]||'')}</div>`).join('')}</div></div>`;
+/* ---- Bảng lương khoán theo mẫu HK của Terracotta: mỗi ngày một bảng theo nhóm + trang tổng tháng ----
+   Nhóm = những người cùng báo chung phòng trong ngày. Chỉ tính ca đã được xác nhận. */
+function khDays(shifts,U,from,to,userId,dept){
+  const ks=shifts.filter(s=>s.kh&&s.khOk&&inRange(s.inAt,from,to));
+  const days=[...new Set(ks.map(s=>ymd(s.inAt)))].sort();
+  return days.map(day=>{
+    const ur={},rate={};
+    for(const s of ks.filter(x=>ymd(x.inAt)===day)){(ur[s.userId]=ur[s.userId]||new Set());roomsOf(s).forEach(r=>ur[s.userId].add(r));rate[s.userId]=+s.rate||+(U[s.userId]||{}).rate||0}
+    const ids=Object.keys(ur).filter(id=>ur[id].size&&U[id]);
+    const who={};for(const id of ids)for(const r of ur[id])(who[r]=who[r]||[]).push(id);
+    const par={};const f=x=>par[x]===x?x:(par[x]=f(par[x]));ids.forEach(i=>par[i]=i);
+    for(const r in who){const [a,...rest]=who[r];rest.forEach(b=>par[f(b)]=f(a))}
+    const gm={};ids.forEach(i=>(gm[f(i)]=gm[f(i)]||[]).push(i));
+    let groups=Object.values(gm).map(mem=>{const rooms=new Set();mem.forEach(i=>ur[i].forEach(r=>rooms.add(r)));
+      const byKhu={};rooms.forEach(r=>{const k=roomKhu(r)||'?';byKhu[k]=(byKhu[k]||0)+1});
+      const members=mem.map(i=>{let c=0;ur[i].forEach(r=>c+=1/who[r].length);return {u:U[i],credit:c,rate:rate[i],money:Math.round(c*rate[i]),rooms:[...ur[i]].sort()}}).sort((a,b)=>a.u.name.localeCompare(b.u.name,'vi'));
+      return {rooms:[...rooms].sort(),byKhu,members}});
+    if(userId)groups=groups.filter(g=>g.members.some(m=>m.u.id===userId));
+    if(dept)groups=groups.filter(g=>g.members.some(m=>normDept(m.u.dept)===dept));
+    groups.sort((a,b)=>a.rooms[0].localeCompare(b.rooms[0]));
+    const khus=[...new Set(groups.flatMap(g=>Object.keys(g.byKhu)))].sort();
+    return {day,groups,khus};
+  }).filter(d=>d.groups.length);
 }
+const khSign=()=>Array.isArray(S.khSign)&&S.khSign.length?S.khSign:DEFAULT_SETTINGS.khSign;
+const dateLine=d=>{const x=new Date(d);return `${esc(S.khPlace||'Đà Lạt')}, ngày ${String(x.getDate()).padStart(2,'0')} tháng ${String(x.getMonth()+1).padStart(2,'0')} năm ${x.getFullYear()}`};
+const khSignHTML=()=>`<div class="sign4">${khSign().map(([t,n,c])=>`<div><b>${esc(t)}</b><div class="sp4"></div><b>${esc(n||'')}</b><div>${esc(c||'')}</div></div>`).join('')}</div>`;
+function hkDayHTML(D){
+  let stt=0,tot={},tR=0,tM=0;D.khus.forEach(k=>tot[k]=0);
+  const rows=D.groups.map((g,gi)=>g.members.map((m,mi)=>{stt++;tM+=m.money;
+    const first=mi===0,rs=g.members.length;
+    if(first){D.khus.forEach(k=>tot[k]+=g.byKhu[k]||0);tR+=g.rooms.length}
+    return `<tr><td class="c">${stt}</td>${first?`<td class="c" rowspan="${rs}">${gi+1}</td>`:''}<td>${esc(m.u.name)}</td>
+      ${first?D.khus.map(k=>`<td class="c" rowspan="${rs}">${g.byKhu[k]||''}</td>`).join('')+`<td class="c" rowspan="${rs}"><b>${g.rooms.length}</b></td>`:''}
+      <td class="c">${fmtRoom(m.credit)}</td><td class="r">${money(m.rate)}</td><td></td><td class="r">${money(m.money)}</td>${first?`<td class="det" rowspan="${rs}">${esc(roomsText(g.rooms))}</td>`:''}</tr>`}).join('')).join('');
+  return `<div class="sheet hk"><div class="hd"><img src="${LOGO}" alt=""></div>
+    <div class="hkdep">${esc(S.khDeptName||'Housekeeping Department')}</div><h2>${esc(S.khTitle||'BẢNG TÍNH LƯƠNG HK LÀM THÊM GIỜ')}</h2>
+    <div class="hkd"><span>Ngày: ${dmy(D.day)}</span><span>Tháng ${D.day.slice(5,7)}/${D.day.slice(0,4)}</span></div>
+    <table><thead><tr><th>Stt</th><th>Nhóm</th><th>Họ và tên</th>${D.khus.map(k=>`<th>Khu ${k}</th>`).join('')}<th>Tổng số phòng</th><th>Số phòng từng nhân viên</th><th>Tiền công /phòng</th><th>Tiền phụ cấp</th><th>Tiền công</th><th>Ghi chú (phòng đã dọn)</th></tr></thead>
+    <tbody>${rows}<tr class="tot"><td></td><td></td><td class="c">Tổng</td>${D.khus.map(k=>`<td class="c">${tot[k]}</td>`).join('')}<td class="c">${tR}</td><td></td><td></td><td></td><td class="r">${money(tM)}</td><td></td></tr></tbody></table>
+    <div class="hkdl">${dateLine(D.day)}</div>${khSignHTML()}</div>`;
+}
+function hkMonthHTML(d){
+  return `<div class="sheet hk"><div class="hd"><img src="${LOGO}" alt=""></div>
+    <div class="hkdep">${esc(S.khDeptName||'Housekeeping Department')}</div><h2>TỔNG HỢP LƯƠNG KHOÁN PHÒNG</h2><div class="sub">${d.range}</div>
+    <table><thead><tr><th>Stt</th><th>Họ và tên</th><th>Bộ phận</th><th>Số ngày làm</th><th>Phòng tính lương</th><th>Tiền công /phòng</th><th>Tiền phụ cấp</th><th>Tiền công</th><th>STK</th><th>Ngân hàng</th><th>Ký nhận</th></tr></thead><tbody>
+    ${d.rows.map((r,i)=>`<tr><td class="c">${i+1}</td><td>${esc(r.u.name)}</td><td class="c">${esc(r.u.dept||'')}</td><td class="c">${Object.values(r.days).filter(x=>x.credit>0).length}</td><td class="c">${fmtRoom(r.credit)}</td><td class="r">${r.rates.size===1?money([...r.rates][0]):'Nhiều mức'}</td><td></td><td class="r">${money(r.money)}</td><td>${esc(r.u.stk||'')}</td><td class="c">${esc(r.u.bank||'')}</td><td></td></tr>`).join('')||'<tr><td colspan="11" class="c" style="padding:14px">Chưa có phòng nào được xác nhận.</td></tr>'}
+    <tr class="tot"><td colspan="4" class="c">Tổng</td><td class="c">${fmtRoom(d.credit)}</td><td></td><td></td><td class="r">${money(d.money)}</td><td></td><td></td><td></td></tr></tbody></table>
+    ${d.pending?`<div style="font-size:12px;margin-top:4px;font-style:italic">Còn ${d.pending} phòng chưa xác nhận, chưa tính trong bảng này.</div>`:''}
+    <div class="hkdl">${dateLine(d.to<today()?d.to:today())}</div>${khSignHTML()}</div>`;
+}
+const khPrintHTML=()=>[...LASTHK.map(hkDayHTML),hkMonthHTML(LASTKH)].join('<div class="pbreak"></div>');
 async function exportKhoan(){
-  const d=LASTKH;if(!d)return;
-  const head=['Stt','Họ và tên','Bộ phận','Số ca','Phòng đã báo','Phòng tính lương','Đơn giá/phòng','Thành tiền','Chi tiết phòng theo ngày','STK','Ngân hàng'];
-  const body=d.rows.map((r,i)=>[i+1,r.u.name,r.u.dept||'',r.shifts,r.reported,Math.round(r.credit*100)/100,r.rates.size===1?[...r.rates][0]:'Nhiều mức',r.money,r.det.join('\n'),r.u.stk||'',r.u.bank||'']);
-  const aoa=[[S.company],[S.addr1],[S.addr2],[],['BẢNG TÍNH LƯƠNG KHOÁN PHÒNG'],[d.range],[],head,...body,['','Tổng','','',d.reported,Math.round(d.credit*100)/100,'',d.money],[],S.signers,S.signerNames];
-  const fname=`Luong-khoan-phong-${d.from}_${d.to}`;
+  const d=LASTKH,days=LASTHK;if(!d)return;
+  const fname=`Luong-khoan-HK-${d.from}_${d.to}`;
   try{
-    if(!window.XLSX)await loadScript('https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js');
-    const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:5},{wch:24},{wch:12},{wch:7},{wch:10},{wch:10},{wch:12},{wch:13},{wch:70},{wch:14},{wch:12}];
-    ws['!merges']=[{s:{r:4,c:0},e:{r:4,c:10}},{s:{r:5,c:0},e:{r:5,c:10}}];
-    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Luong khoan');XLSX.writeFile(wb,fname+'.xlsx');
-  }catch(e){download(fname+'.xls',`<html><head><meta charset="utf-8"></head><body>${khoanHTML(d).replace(/<img[^>]*>/g,'')}</body></html>`,'application/vnd.ms-excel')}
+    if(!window.ExcelJS)await loadScript('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js');
+    const wb=new ExcelJS.Workbook();const logo=wb.addImage({base64:LOGO.split(',')[1],extension:'png'});
+    const thin={style:'thin'},B={top:thin,left:thin,bottom:thin,right:thin},TNR='Times New Roman';
+    const head=(ws,ncol,title,sub,right)=>{
+      ws.addImage(logo,{tl:{col:0,row:0},ext:{width:190,height:52}});ws.getRow(1).height=20;ws.getRow(2).height=20;ws.getRow(3).height=8;
+      ws.getCell('A4').value=S.khDeptName||'Housekeeping Department';ws.getCell('A4').font={name:TNR,italic:true,size:11};
+      ws.mergeCells(5,1,5,ncol);const t=ws.getCell(5,1);t.value=title;t.font={name:TNR,bold:true,size:16};t.alignment={horizontal:'center'};
+      ws.getCell(6,1).value=sub;ws.getCell(6,1).font={name:TNR,bold:true};if(right){ws.getCell(6,ncol-1).value=right;ws.getCell(6,ncol-1).font={name:TNR,bold:true}}
+    };
+    const hdrRow=(ws,r,cells)=>{const row=ws.getRow(r);cells.forEach((v,i)=>{const c=row.getCell(i+1);c.value=v;c.font={name:TNR,bold:true};c.alignment={horizontal:'center',vertical:'middle',wrapText:true};c.border=B});row.height=36};
+    const signs=(ws,r,ncol)=>{const S4=khSign(),pos=[1,4,Math.max(7,ncol-3),Math.max(9,ncol-1)];
+      ws.getCell(r,ncol-1).value=dateLine(d.to<today()?d.to:today()).replace(/&amp;/g,'&');ws.getCell(r,ncol-1).font={name:TNR,italic:true};
+      S4.forEach(([t,n,c],i)=>{const col=pos[i];[[r+2,t,true],[r+8,n,true],[r+9,c,false]].forEach(([rr,v,b])=>{const x=ws.getCell(rr,col);x.value=v;x.font={name:TNR,bold:b}})})};
+    for(const D of days){
+      const K=D.khus,nc=3+K.length+6,ws=wb.addWorksheet(D.day.slice(8,10)+'-'+D.day.slice(5,7));
+      head(ws,nc,S.khTitle||'BẢNG TÍNH LƯƠNG HK LÀM THÊM GIỜ','Ngày: '+dmy(D.day),'Tháng '+D.day.slice(5,7)+'/'+D.day.slice(0,4));
+      hdrRow(ws,7,['Stt','Nhóm','Họ và tên',...K.map(k=>'Khu '+k),'Tổng số phòng','Số phòng từng nhân viên','Tiền công /phòng','Tiền phụ cấp','Tiền công','Ghi chú (phòng đã dọn)']);
+      let r=8,stt=0;const cT=3+K.length+1,cS=cT+1,cR=cS+1,cP=cR+1,cM=cP+1,cN=cM+1,L=n=>ws.getColumn(n).letter;
+      D.groups.forEach((g,gi)=>{const r0=r;
+        g.members.forEach((m,mi)=>{const row=ws.getRow(r);stt++;
+          row.getCell(1).value=stt;row.getCell(3).value=m.u.name;row.getCell(cS).value=Math.round(m.credit*100)/100;row.getCell(cR).value=m.rate;
+          row.getCell(cM).value={formula:`${L(cR)}${r}*${L(cS)}${r}+${L(cP)}${r}`,result:m.money};
+          if(mi===0){row.getCell(2).value=gi+1;K.forEach((k,ki)=>{if(g.byKhu[k])row.getCell(4+ki).value=g.byKhu[k]});row.getCell(cT).value={formula:`SUM(${L(4)}${r}:${L(3+K.length)}${r})`,result:g.rooms.length};row.getCell(cN).value=roomsText(g.rooms)}
+          for(let c=1;c<=nc;c++){const x=row.getCell(c);x.border=B;x.font={name:TNR};x.alignment={vertical:'middle',horizontal:c===3||c===cN?'left':'center',wrapText:c===cN}}
+          [cR,cM].forEach(c=>row.getCell(c).numFmt='#,##0');r++});
+        if(g.members.length>1)[2,...K.map((_,ki)=>4+ki),cT,cN].forEach(c=>ws.mergeCells(r0,c,r-1,c));
+      });
+      const tr=ws.getRow(r);tr.getCell(3).value='Tổng';
+      [...K.map((_,ki)=>4+ki),cT].forEach(c=>tr.getCell(c).value={formula:`SUM(${L(c)}8:${L(c)}${r-1})`});tr.getCell(cM).value={formula:`SUM(${L(cM)}8:${L(cM)}${r-1})`};tr.getCell(cM).numFmt='#,##0';
+      for(let c=1;c<=nc;c++){const x=tr.getCell(c);x.border=B;x.font={name:TNR,bold:true};x.alignment={horizontal:'center'}}
+      ws.columns.forEach((c,i)=>c.width=i===0?6:i===1?7:i===2?26:i===cN-1?46:i>=3&&i<3+K.length?9:14);
+      signs(ws,r+2,nc);
+    }
+    { // trang tổng tháng
+      const ws=wb.addWorksheet('Tong thang'),nc=11;
+      head(ws,nc,'TỔNG HỢP LƯƠNG KHOÁN PHÒNG',d.range,'');
+      hdrRow(ws,7,['Stt','Họ và tên','Bộ phận','Số ngày làm','Phòng tính lương','Tiền công /phòng','Tiền phụ cấp','Tiền công','STK','Ngân hàng','Ký nhận']);
+      let r=8;d.rows.forEach((x,i)=>{const row=ws.getRow(r);const rt=x.rates.size===1?[...x.rates][0]:null;
+        row.values=[i+1,x.u.name,x.u.dept||'',Object.values(x.days).filter(y=>y.credit>0).length,Math.round(x.credit*100)/100,rt,null,null,x.u.stk||'',x.u.bank||'',''];
+        row.getCell(8).value=rt!=null?{formula:`E${r}*F${r}+G${r}`,result:x.money}:x.money;
+        for(let c=1;c<=nc;c++){const y=row.getCell(c);y.border=B;y.font={name:TNR};y.alignment={vertical:'middle',horizontal:c===2?'left':'center'}}
+        [6,8].forEach(c=>row.getCell(c).numFmt='#,##0');row.getCell(9).numFmt='@';r++});
+      const tr=ws.getRow(r);tr.getCell(2).value='Tổng';tr.getCell(5).value={formula:`SUM(E8:E${r-1})`};tr.getCell(8).value={formula:`SUM(H8:H${r-1})`};tr.getCell(8).numFmt='#,##0';
+      for(let c=1;c<=nc;c++){const y=tr.getCell(c);y.border=B;y.font={name:TNR,bold:true};y.alignment={horizontal:'center'}}
+      ws.columns.forEach((c,i)=>c.width=[6,26,14,10,12,14,12,14,18,14,14][i]);
+      signs(ws,r+2,nc);
+    }
+    const buf=await wb.xlsx.writeBuffer();download(fname+'.xlsx',new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+  }catch(e){console.error(e);download(fname+'.xls',`<html><head><meta charset="utf-8"></head><body>${khPrintHTML().replace(/<img[^>]*>/g,'')}</body></html>`,'application/vnd.ms-excel')}
+}
+let LASTHK=[],KVIEW='tong';
+function showDayRooms(day){
+  DB.all('shifts').then(all=>{const rs=new Set();all.filter(s=>s.kh&&ymd(s.inAt)===day).forEach(s=>roomsOf(s).forEach(r=>rs.add(r)));
+    const g=roomsByKhu([...rs]);
+    modal(`<h3>Phòng đã dọn ngày ${dmy(day)} · ${rs.size} phòng</h3>${Object.keys(g).length?Object.entries(g).map(([k,list])=>`<div class="rbox"><b>Khu ${k}</b> <span class="muted sm">(${list.length} phòng)</span><div class="rlist">${list.map(r=>`<span>${r}</span>`).join('')}</div></div>`).join(''):'<p class="muted">Chưa có phòng nào.</p>'}
+      <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn ghost" data-x="close">Đóng</button></div>`)});
 }
 async function tabPay(){
   if(PSUB==='khoan')return tabKhoan();
@@ -1630,8 +1729,8 @@ async function makeDemo(){
     ['Phạm Ngọc Anh','anh.pn','#3a7ca5','Nhà Hàng','TV',35000,'MBbank',['16:00','22:00']],
     ['Đỗ Thu Hà','ha.dt','#7a5ea8','Buồng phòng','TV',35000,'Vietcombank',['07:30','13:55']],
     ['Huỳnh Gia Bảo','bao.hg','#c08a1e','Bếp','TV',38000,'Techcombank',['15:00','22:00']],
-    ['Mai Quỳnh Như','nhu.mq','#d24d7c','Lễ tân','TT',30000,'MBbank',['14:00','22:00']],
-    ['Vũ Đức Tài','tai.vd','#4b7f52','Sự kiện','TV',40000,'ACB',['17:00','23:30']]];
+    ['Mai Quỳnh Như','nhu.mq','#d24d7c','Nhà hàng','TT',30000,'MBbank',['14:00','22:00']],
+    ['Vũ Đức Tài','tai.vd','#4b7f52','Bảo trì','TV',40000,'ACB',['17:00','23:30']]];
   const T=today(),now=Date.now(),days=[];for(let i=13;i>=0;i--)days.push(addDays(T,-i));
   // bảng mẫu đúng như file chị gửi: 06–07/11/2026
   const fixed={'lan.nt':[['2026-11-06','17:00','22:00']],'khoa.tm':[['2026-11-06','16:30','22:00'],['2026-11-07','16:30','22:00']],
@@ -1843,7 +1942,7 @@ const ACTS={
   noSk(d){F.noSk=d.v==='1';tabAtt()},psub(d){PSUB=d.k;tabPay()},
   kquick(d){const [a,b]=quickRange(d.k==='lmonth'?'lmonth':'month');K={from:a,to:b,...readFilt('k')};tabKhoan()},
   khFilter(){K={from:$('#kf').value||mStart(),to:$('#kt').value||today(),...readFilt('k')};if(K.from>K.to)[K.from,K.to]=[K.to,K.from];tabKhoan()},
-  khPrint(){$('#printArea').innerHTML=khoanHTML(LASTKH);setTimeout(()=>window.print(),200)},khXlsx(){exportKhoan()},
+  khPrint(){$('#printArea').innerHTML=khPrintHTML();setTimeout(()=>window.print(),200)},khXlsx(){exportKhoan()},
 saveSet(){saveSettings()},permSave(){savePerms()},usub(d){USUB=d.k;tabUsers()},ufilt(d){UFILT=d.k;tabUsers()},
   async geoHere(){const i=$('#s_ginfo');i.textContent='Đang lấy vị trí…';try{const g=await getPos();$('#s_glat').value=g.lat;$('#s_glng').value=g.lng;i.textContent='Đã lấy (sai số ±'+g.acc+' m). Bấm Lưu cài đặt.'}catch(e){i.textContent='Không lấy được vị trí, hãy cho phép trình duyệt dùng vị trí.'}},backup(){backup()},wipe(){wipe()},demo(){makeDemo()},rmDemo(){removeDemo()},bulkUser(){bulkModal()}
 };
