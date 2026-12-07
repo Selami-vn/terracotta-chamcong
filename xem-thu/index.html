@@ -1400,7 +1400,7 @@ async function tabKhoan(){
       <div><label>Đến ngày</label><input type="date" id="kt" value="${K.to}"></div>
       ${staffFilterHTML(kUsers,K.user,K.dept,'k',true)}
       <button class="btn" data-act="khFilter">Tính</button><div class="sp"></div>
-      <button class="btn ghost" data-act="khPrint">🖨️ In / Lưu PDF</button>
+      <button class="btn ghost" data-act="khPrint">🖨️ In</button><button class="btn ghost" data-act="khPdf">📄 Tải PDF</button>
       <button class="btn green" data-act="khXlsx">⬇️ Xuất Excel</button>
     </div>
     <div class="stats s4"><div class="stat"><div class="k">Số người</div><div class="v">${d.rows.length}</div></div>
@@ -1485,7 +1485,7 @@ async function exportKhoan(){
     const wb=new ExcelJS.Workbook();const logo=wb.addImage({base64:LOGO.split(',')[1],extension:'png'});
     const thin={style:'thin'},B={top:thin,left:thin,bottom:thin,right:thin},TNR='Times New Roman';
     const head=(ws,ncol,title,sub,right)=>{
-      ws.pageSetup={paperSize:9,orientation:'portrait',fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:0.3,right:0.3,top:0.4,bottom:0.4,header:0.2,footer:0.2}};
+      ws.pageSetup={paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:0.3,right:0.3,top:0.4,bottom:0.4,header:0.2,footer:0.2}};
       ws.addImage(logo,{tl:{col:0,row:0},ext:{width:190,height:52}});ws.getRow(1).height=20;ws.getRow(2).height=20;ws.getRow(3).height=8;
       ws.getCell('A4').value=S.khDeptName||'Housekeeping Department';ws.getCell('A4').font={name:TNR,italic:true,size:11};
       ws.mergeCells(5,1,5,ncol);const t=ws.getCell(5,1);t.value=title;t.font={name:TNR,bold:true,size:16};t.alignment={horizontal:'center'};
@@ -1528,6 +1528,28 @@ async function exportKhoan(){
     }
     const buf=await wb.xlsx.writeBuffer();download(fname+'.xlsx',new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
   }catch(e){console.error(e);download(fname+'.xls',`<html><head><meta charset="utf-8"></head><body>${khPrintHTML().replace(/<img[^>]*>/g,'')}</body></html>`,'application/vnd.ms-excel')}
+}
+/* Tải PDF khổ A4 ngang trực tiếp (không qua hộp thoại in, mở ra là nằm ngang ngay) */
+async function exportKhoanPdf(){
+  const d=LASTKH;if(!d)return;
+  const pages=[hkMonthHTML(d),...LASTHK.filter(D=>D.groups.length).map(hkDayHTML)];
+  toast('Đang tạo PDF…');
+  try{
+    if(!window.html2canvas)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+    if(!window.jspdf)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    const box=document.createElement('div');box.style.cssText='position:fixed;left:-20000px;top:0;width:1400px;background:#fff;padding:0';document.body.appendChild(box);
+    const pdf=new jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'});const W=297,H=210,M=8;
+    for(let i=0;i<pages.length;i++){
+      box.innerHTML=`<div style="padding:24px 28px">${pages[i]}</div>`;
+      await Promise.all([...box.querySelectorAll('img')].map(im=>im.complete?0:new Promise(r=>{im.onload=im.onerror=r})));
+      const cv=await html2canvas(box.firstElementChild,{scale:2,backgroundColor:'#ffffff',useCORS:true});
+      const iw=W-2*M,ih=iw*cv.height/cv.width,sc=ih>H-2*M?(H-2*M)/ih:1;
+      if(i)pdf.addPage('a4','landscape');
+      pdf.addImage(cv.toDataURL('image/jpeg',0.92),'JPEG',M+(iw-iw*sc)/2,M,iw*sc,ih*sc);
+    }
+    box.remove();
+    download(`Luong-khoan-HK-${d.from}_${d.to}.pdf`,pdf.output('blob'));
+  }catch(e){console.error(e);alert('Chưa tạo được PDF (kiểm tra mạng). Chị dùng nút In / Lưu PDF thay thế.')}
 }
 let LASTHK=[],KVIEW='tong';
 function showDayRooms(day){
@@ -2032,7 +2054,7 @@ const ACTS={
   noSk(d){F.noSk=d.v==='1';tabAtt()},psub(d){PSUB=d.k;tabPay()},
   kquick(d){const [a,b]=quickRange(d.k==='lmonth'?'lmonth':'month');K={from:a,to:b,...readFilt('k')};tabKhoan()},
   khFilter(){K={from:$('#kf').value||mStart(),to:$('#kt').value||today(),...readFilt('k')};if(K.from>K.to)[K.from,K.to]=[K.to,K.from];tabKhoan()},
-  khPrint(){$('#printArea').innerHTML=khPrintHTML();let st=document.getElementById('pgsz');if(!st){st=document.createElement('style');st.id='pgsz';document.head.appendChild(st)}st.textContent='@media print{@page{size:A4 portrait;margin:8mm}}';window.addEventListener('afterprint',()=>{st.textContent=''},{once:true});setTimeout(()=>window.print(),200)},khXlsx(){exportKhoan()},
+  khPrint(){$('#printArea').innerHTML=khPrintHTML();setTimeout(()=>window.print(),200)},khPdf(){exportKhoanPdf()},khXlsx(){exportKhoan()},
 saveSet(){saveSettings()},permSave(){savePerms()},usub(d){USUB=d.k;tabUsers()},ufilt(d){UFILT=d.k;tabUsers()},
   async geoHere(){const i=$('#s_ginfo');i.textContent='Đang lấy vị trí…';try{const g=await getPos();$('#s_glat').value=g.lat;$('#s_glng').value=g.lng;i.textContent='Đã lấy (sai số ±'+g.acc+' m). Bấm Lưu cài đặt.'}catch(e){i.textContent='Không lấy được vị trí, hãy cho phép trình duyệt dùng vị trí.'}},backup(){backup()},wipe(){wipe()},demo(){makeDemo()},rmDemo(){removeDemo()},bulkUser(){bulkModal()}
 };
@@ -2059,7 +2081,7 @@ async function pvMain(){
   // trang ngoài: dựng dữ liệu mẫu 1 lần rồi mở 2 khung
   document.body.classList.add('pvshell');document.getElementById('pvbar').remove();
   document.getElementById('app').innerHTML='<div class="pvs-wait">Đang dựng dữ liệu mẫu, chờ khoảng 15–20 giây…</div>';
-  const PV_VER='20261207120935';if(window.__LS.getItem('pv_ver')!==PV_VER){['mock_db','mock_accounts'].forEach(k=>window.__LS.removeItem(k));try{Object.keys(localStorage).filter(k=>k.startsWith('mock_cur_')).forEach(k=>window.__LS.removeItem(k))}catch(e){}window.__LS.setItem('pv_ver',PV_VER)}
+  const PV_VER='20261207121840';if(window.__LS.getItem('pv_ver')!==PV_VER){['mock_db','mock_accounts'].forEach(k=>window.__LS.removeItem(k));try{Object.keys(localStorage).filter(k=>k.startsWith('mock_cur_')).forEach(k=>window.__LS.removeItem(k))}catch(e){}window.__LS.setItem('pv_ver',PV_VER)}
   await previewBoot();try{await fbAuth.signOut()}catch(e){}
   const cur={web:'ketoan',app:'khoan'};
   const frame=(side)=>{const f=document.createElement('iframe');f.className='pvs-frame';f.allow='camera; geolocation';f.src=location.pathname+'#pv-'+cur[side]+'-'+Date.now();return f};
