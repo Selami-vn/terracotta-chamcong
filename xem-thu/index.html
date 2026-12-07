@@ -282,6 +282,7 @@ html{scroll-padding-bottom:110px}
   body>*:not(#printArea){display:none!important}
   #printArea{display:block}
   .sheet{min-width:0}
+  .sheet.hk{font-size:11px}.sheet.hk h2{font-size:17px}.sheet.hk table{width:100%;table-layout:auto}.sheet.hk th,.sheet.hk td{padding:3px 4px}.sheet.hk td.det{font-size:9.5px;line-height:1.3}.sheet.hk .hd img{height:40px}.sign4 .sp4{height:55px}
 }
 </style>
 <style>
@@ -1408,10 +1409,10 @@ async function tabKhoan(){
       <div class="stat"><div class="k">Tổng tiền khoán</div><div class="v">${money(d.money)}đ</div></div></div>
     ${d.pending?`<div class="hint">⏳ Còn <b>${d.pending} phòng</b> chưa được xác nhận nên chưa tính tiền. ${CAN.khConfirm()?'Vào tab <b>Phòng khoán</b> để xác nhận.':'Chờ người xác nhận phòng khoán duyệt.'}</div>`:''}
     ${kUsers.length?'':'<div class="hint">Chưa có nhân sự khoán. Vào tab Nhân sự → Sửa (hoặc Thêm nhân sự) → ô Loại chọn <b>KH – Khoán phòng</b>, nhập tiền công / phòng.</div>'}
-    <div class="usub" style="margin:4px 0 12px">${[['tong','Tổng theo người'],['ngay',`Bảng HK theo ngày (${LASTHK.filter(D=>D.groups.length).length})`]].map(([k,l])=>`<button class="btn sm ${KVIEW===k?'':'ghost'}" onclick="KVIEW='${k}';tabKhoan()">${l}</button>`).join('')}</div>
-    ${KVIEW==='ngay'?`<p class="muted sm" style="margin:0 0 8px">Mẫu bảng lương HK tính theo từng ngày: mỗi ngày có phòng đã xác nhận là một bảng.</p>
+    <div class="usub" style="margin:4px 0 12px">${[['tong','Tổng theo người'],['ngay',`Bảng HK (tổng hợp + ${LASTHK.filter(D=>D.groups.length).length} ngày)`]].map(([k,l])=>`<button class="btn sm ${KVIEW===k?'':'ghost'}" onclick="KVIEW='${k}';tabKhoan()">${l}</button>`).join('')}</div>
+    ${KVIEW==='ngay'?`<p class="muted sm" style="margin:0 0 8px">Giống bản in: trang 1 là bảng tổng hợp, sau đó mỗi ngày có phòng đã xác nhận là một bảng.</p>
       ${LASTHK.filter(D=>!D.groups.length).map(D=>`<div class="hkpend" style="margin:0 0 8px">⏳ Ngày ${dmy(D.day)}: ${D.pend.n} phòng (khu ${D.pend.khus.join(', ')}) của ${D.pend.people} người chưa được xác nhận nên chưa có bảng.</div>`).join('')}
-      <div class="sheetwrap show" style="overflow:auto">${LASTHK.filter(D=>D.groups.length).map(hkDayHTML).join('<div style="height:24px"></div>')||'<p class="muted">Chưa có ngày nào có phòng đã xác nhận.</p>'}</div>`:`
+      <div class="sheetwrap show" style="overflow:auto">${LASTHK.some(D=>D.groups.length)?[hkMonthHTML(LASTKH),...LASTHK.filter(D=>D.groups.length).map(hkDayHTML)].join('<div style="height:28px;border-top:2px dashed #e5d6c9;margin-top:28px"></div>'):'<p class="muted">Chưa có ngày nào có phòng đã xác nhận.</p>'}</div>`:`
     <div class="mlist mob-only">${d.rows.map((r,i)=>`<div class="mcard"><div class="mh"><img class="avatar" src="${avatar(r.u)}" alt=""><div><b>${i+1}. ${esc(r.u.name)}</b><div class="muted sm">${esc(r.u.dept||'')} · ${r.shifts} ca</div></div><div class="sp"></div><div style="text-align:right"><b>${money(r.money)}đ</b><div class="muted sm">${fmtRoom(r.credit)} phòng</div></div></div>
       <div class="muted sm" style="margin-top:8px;white-space:pre-line">${r.det.map(esc).join('\n')}</div></div>`).join('')||'<p class="muted" style="text-align:center">Chưa có phòng nào được báo trong khoảng này.</p>'}</div>
     <div class="scroll desk-only"><table class="tbl"><thead><tr><th>Stt</th><th>Họ tên</th><th>Bộ phận</th><th class="r">Số ca</th><th class="r">Phòng đã báo</th><th class="r">Phòng tính lương</th><th class="r">Đơn giá/phòng</th><th class="r">Thành tiền</th><th>Chi tiết phòng theo ngày</th></tr></thead><tbody>
@@ -1484,6 +1485,7 @@ async function exportKhoan(){
     const wb=new ExcelJS.Workbook();const logo=wb.addImage({base64:LOGO.split(',')[1],extension:'png'});
     const thin={style:'thin'},B={top:thin,left:thin,bottom:thin,right:thin},TNR='Times New Roman';
     const head=(ws,ncol,title,sub,right)=>{
+      ws.pageSetup={paperSize:9,orientation:'portrait',fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:0.3,right:0.3,top:0.4,bottom:0.4,header:0.2,footer:0.2}};
       ws.addImage(logo,{tl:{col:0,row:0},ext:{width:190,height:52}});ws.getRow(1).height=20;ws.getRow(2).height=20;ws.getRow(3).height=8;
       ws.getCell('A4').value=S.khDeptName||'Housekeeping Department';ws.getCell('A4').font={name:TNR,italic:true,size:11};
       ws.mergeCells(5,1,5,ncol);const t=ws.getCell(5,1);t.value=title;t.font={name:TNR,bold:true,size:16};t.alignment={horizontal:'center'};
@@ -2030,7 +2032,7 @@ const ACTS={
   noSk(d){F.noSk=d.v==='1';tabAtt()},psub(d){PSUB=d.k;tabPay()},
   kquick(d){const [a,b]=quickRange(d.k==='lmonth'?'lmonth':'month');K={from:a,to:b,...readFilt('k')};tabKhoan()},
   khFilter(){K={from:$('#kf').value||mStart(),to:$('#kt').value||today(),...readFilt('k')};if(K.from>K.to)[K.from,K.to]=[K.to,K.from];tabKhoan()},
-  khPrint(){$('#printArea').innerHTML=khPrintHTML();setTimeout(()=>window.print(),200)},khXlsx(){exportKhoan()},
+  khPrint(){$('#printArea').innerHTML=khPrintHTML();let st=document.getElementById('pgsz');if(!st){st=document.createElement('style');st.id='pgsz';document.head.appendChild(st)}st.textContent='@media print{@page{size:A4 portrait;margin:8mm}}';window.addEventListener('afterprint',()=>{st.textContent=''},{once:true});setTimeout(()=>window.print(),200)},khXlsx(){exportKhoan()},
 saveSet(){saveSettings()},permSave(){savePerms()},usub(d){USUB=d.k;tabUsers()},ufilt(d){UFILT=d.k;tabUsers()},
   async geoHere(){const i=$('#s_ginfo');i.textContent='Đang lấy vị trí…';try{const g=await getPos();$('#s_glat').value=g.lat;$('#s_glng').value=g.lng;i.textContent='Đã lấy (sai số ±'+g.acc+' m). Bấm Lưu cài đặt.'}catch(e){i.textContent='Không lấy được vị trí, hãy cho phép trình duyệt dùng vị trí.'}},backup(){backup()},wipe(){wipe()},demo(){makeDemo()},rmDemo(){removeDemo()},bulkUser(){bulkModal()}
 };
@@ -2057,7 +2059,7 @@ async function pvMain(){
   // trang ngoài: dựng dữ liệu mẫu 1 lần rồi mở 2 khung
   document.body.classList.add('pvshell');document.getElementById('pvbar').remove();
   document.getElementById('app').innerHTML='<div class="pvs-wait">Đang dựng dữ liệu mẫu, chờ khoảng 15–20 giây…</div>';
-  const PV_VER='20261207120457';if(window.__LS.getItem('pv_ver')!==PV_VER){['mock_db','mock_accounts'].forEach(k=>window.__LS.removeItem(k));try{Object.keys(localStorage).filter(k=>k.startsWith('mock_cur_')).forEach(k=>window.__LS.removeItem(k))}catch(e){}window.__LS.setItem('pv_ver',PV_VER)}
+  const PV_VER='20261207120935';if(window.__LS.getItem('pv_ver')!==PV_VER){['mock_db','mock_accounts'].forEach(k=>window.__LS.removeItem(k));try{Object.keys(localStorage).filter(k=>k.startsWith('mock_cur_')).forEach(k=>window.__LS.removeItem(k))}catch(e){}window.__LS.setItem('pv_ver',PV_VER)}
   await previewBoot();try{await fbAuth.signOut()}catch(e){}
   const cur={web:'ketoan',app:'khoan'};
   const frame=(side)=>{const f=document.createElement('iframe');f.className='pvs-frame';f.allow='camera; geolocation';f.src=location.pathname+'#pv-'+cur[side]+'-'+Date.now();return f};
