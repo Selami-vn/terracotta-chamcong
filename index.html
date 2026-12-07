@@ -1334,7 +1334,7 @@ async function tabKhoan(){
         <td class="sm" style="min-width:320px">${r.det.map(esc).join('<br>')}</td></tr>`).join('')||'<tr><td colspan="9" class="muted" style="text-align:center;padding:16px">Chưa có phòng nào được báo trong khoảng này.</td></tr>'}
       ${d.rows.length?`<tr class="tot"><td colspan="4"><b>Tổng</b></td><td class="r"><b>${d.reported}</b></td><td class="r"><b>${fmtRoom(d.credit)}</b></td><td></td><td class="r"><b>${money(d.money)}</b></td><td></td></tr>`:''}
     </tbody></table></div>`}
-    <p class="muted sm">In / Excel xuất đúng mẫu bảng lương HK: mỗi ngày một trang theo nhóm, cuối cùng là trang tổng hợp tháng. Chỉ phòng đã được xác nhận mới tính tiền. Phòng tính lương: phòng nhiều người cùng báo trong một ngày thì chia đều (nhóm 4 người dọn 16 phòng → mỗi người 4 phòng). </p>`;
+    <p class="muted sm">In / Excel xuất theo mẫu bảng lương HK: mỗi ngày một trang, mỗi người một dòng, cuối cùng là trang tổng hợp tháng. Chỉ phòng đã được xác nhận mới tính tiền. Phòng tính lương: phòng nhiều người cùng báo trong một ngày thì chia đều (nhóm 4 người dọn 16 phòng → mỗi người 4 phòng). </p>`;
 }
 /* ---- Bảng lương khoán theo mẫu HK của Terracotta: mỗi ngày một bảng theo nhóm + trang tổng tháng ----
    Nhóm = những người cùng báo chung phòng trong ngày. Chỉ tính ca đã được xác nhận. */
@@ -1363,19 +1363,18 @@ function khDays(shifts,U,from,to,userId,dept){
 const khSign=()=>Array.isArray(S.khSign)&&S.khSign.length?S.khSign:DEFAULT_SETTINGS.khSign;
 const dateLine=d=>{const x=new Date(d);return `${esc(S.khPlace||'Đà Lạt')}, ngày ${String(x.getDate()).padStart(2,'0')} tháng ${String(x.getMonth()+1).padStart(2,'0')} năm ${x.getFullYear()}`};
 const khSignHTML=()=>`<div class="sign4">${khSign().map(([t,n,c])=>`<div><b>${esc(t)}</b><div class="sp4"></div><b>${esc(n||'')}</b><div>${esc(c||'')}</div></div>`).join('')}</div>`;
+/* Mỗi người một dòng (tạm không phân nhóm): số phòng từng khu của chính người đó, phòng làm chung vẫn chia đều */
+const hkPeople=D=>D.groups.flatMap(g=>g.members).map(m=>{const byKhu={};m.rooms.forEach(r=>{const k=roomKhu(r)||'?';byKhu[k]=(byKhu[k]||0)+1});return {...m,byKhu}}).sort((a,b)=>a.u.name.localeCompare(b.u.name,'vi'));
 function hkDayHTML(D){
-  let stt=0,tot={},tR=0,tM=0;D.khus.forEach(k=>tot[k]=0);
-  const rows=D.groups.map((g,gi)=>g.members.map((m,mi)=>{stt++;tM+=m.money;
-    const first=mi===0,rs=g.members.length;
-    if(first){D.khus.forEach(k=>tot[k]+=g.byKhu[k]||0);tR+=g.rooms.length}
-    return `<tr><td class="c">${stt}</td>${first?`<td class="c" rowspan="${rs}">${gi+1}</td>`:''}<td>${esc(m.u.name)}</td>
-      ${first?D.khus.map(k=>`<td class="c" rowspan="${rs}">${g.byKhu[k]||''}</td>`).join('')+`<td class="c" rowspan="${rs}"><b>${g.rooms.length}</b></td>`:''}
-      <td class="c">${fmtRoom(m.credit)}</td><td class="r">${money(m.rate)}</td><td></td><td class="r">${money(m.money)}</td>${first?`<td class="det" rowspan="${rs}">${esc(roomsText(g.rooms))}</td>`:''}</tr>`}).join('')).join('');
+  const P=hkPeople(D),tot={};D.khus.forEach(k=>tot[k]=P.reduce((a,m)=>a+(m.byKhu[k]||0),0));
+  const tR=P.reduce((a,m)=>a+m.rooms.length,0),tC=P.reduce((a,m)=>a+m.credit,0),tM=P.reduce((a,m)=>a+m.money,0);
   return `<div class="sheet hk"><div class="hd"><img src="${LOGO}" alt=""></div>
     <div class="hkdep">${esc(S.khDeptName||'Housekeeping Department')}</div><h2>${esc(S.khTitle||'BẢNG TÍNH LƯƠNG HK LÀM THÊM GIỜ')}</h2>
     <div class="hkd"><span>Ngày: ${dmy(D.day)}</span><span>Tháng ${D.day.slice(5,7)}/${D.day.slice(0,4)}</span></div>
-    <table><thead><tr><th>Stt</th><th>Nhóm</th><th>Họ và tên</th>${D.khus.map(k=>`<th>Khu ${k}</th>`).join('')}<th>Tổng số phòng</th><th>Số phòng từng nhân viên</th><th>Tiền công /phòng</th><th>Tiền phụ cấp</th><th>Tiền công</th><th>Ghi chú (phòng đã dọn)</th></tr></thead>
-    <tbody>${rows}<tr class="tot"><td></td><td></td><td class="c">Tổng</td>${D.khus.map(k=>`<td class="c">${tot[k]}</td>`).join('')}<td class="c">${tR}</td><td></td><td></td><td></td><td class="r">${money(tM)}</td><td></td></tr></tbody></table>
+    <table><thead><tr><th>Stt</th><th>Họ và tên</th>${D.khus.map(k=>`<th>Khu ${k}</th>`).join('')}<th>Tổng số phòng</th><th>Số phòng tính lương</th><th>Tiền công /phòng</th><th>Tiền phụ cấp</th><th>Tiền công</th><th>Ghi chú (phòng đã dọn)</th></tr></thead>
+    <tbody>${P.map((m,i)=>`<tr><td class="c">${i+1}</td><td class="nw">${esc(m.u.name)}</td>${D.khus.map(k=>`<td class="c">${m.byKhu[k]||''}</td>`).join('')}<td class="c"><b>${m.rooms.length}</b></td>
+      <td class="c">${fmtRoom(m.credit)}</td><td class="r">${money(m.rate)}</td><td></td><td class="r">${money(m.money)}</td><td class="det">${esc(roomsText(m.rooms))}${Math.abs(m.credit-m.rooms.length)>0.005?' <i>(có phòng làm chung, chia đều)</i>':''}</td></tr>`).join('')}
+    <tr class="tot"><td></td><td class="c">Tổng</td>${D.khus.map(k=>`<td class="c">${tot[k]}</td>`).join('')}<td class="c">${tR}</td><td class="c">${fmtRoom(tC)}</td><td></td><td></td><td class="r">${money(tM)}</td><td></td></tr></tbody></table>
     <div class="hkdl">${dateLine(D.day)}</div>${khSignHTML()}</div>`;
 }
 function hkMonthHTML(d){
@@ -1406,23 +1405,20 @@ async function exportKhoan(){
       ws.getCell(r,ncol-1).value=dateLine(d.to<today()?d.to:today()).replace(/&amp;/g,'&');ws.getCell(r,ncol-1).font={name:TNR,italic:true};
       S4.forEach(([t,n,c],i)=>{const col=pos[i];[[r+2,t,true],[r+8,n,true],[r+9,c,false]].forEach(([rr,v,b])=>{const x=ws.getCell(rr,col);x.value=v;x.font={name:TNR,bold:b}})})};
     for(const D of days){
-      const K=D.khus,nc=3+K.length+6,ws=wb.addWorksheet(D.day.slice(8,10)+'-'+D.day.slice(5,7));
+      const K=D.khus,P=hkPeople(D),nc=2+K.length+6,ws=wb.addWorksheet(D.day.slice(8,10)+'-'+D.day.slice(5,7));
       head(ws,nc,S.khTitle||'BẢNG TÍNH LƯƠNG HK LÀM THÊM GIỜ','Ngày: '+dmy(D.day),'Tháng '+D.day.slice(5,7)+'/'+D.day.slice(0,4));
-      hdrRow(ws,7,['Stt','Nhóm','Họ và tên',...K.map(k=>'Khu '+k),'Tổng số phòng','Số phòng từng nhân viên','Tiền công /phòng','Tiền phụ cấp','Tiền công','Ghi chú (phòng đã dọn)']);
-      let r=8,stt=0;const cT=3+K.length+1,cS=cT+1,cR=cS+1,cP=cR+1,cM=cP+1,cN=cM+1,L=n=>ws.getColumn(n).letter;
-      D.groups.forEach((g,gi)=>{const r0=r;
-        g.members.forEach((m,mi)=>{const row=ws.getRow(r);stt++;
-          row.getCell(1).value=stt;row.getCell(3).value=m.u.name;row.getCell(cS).value=Math.round(m.credit*100)/100;row.getCell(cR).value=m.rate;
-          row.getCell(cM).value={formula:`${L(cR)}${r}*${L(cS)}${r}+${L(cP)}${r}`,result:m.money};
-          if(mi===0){row.getCell(2).value=gi+1;K.forEach((k,ki)=>{if(g.byKhu[k])row.getCell(4+ki).value=g.byKhu[k]});row.getCell(cT).value={formula:`SUM(${L(4)}${r}:${L(3+K.length)}${r})`,result:g.rooms.length};row.getCell(cN).value=roomsText(g.rooms)}
-          for(let c=1;c<=nc;c++){const x=row.getCell(c);x.border=B;x.font={name:TNR};x.alignment={vertical:'middle',horizontal:c===3||c===cN?'left':'center',wrapText:c===cN}}
-          [cR,cM].forEach(c=>row.getCell(c).numFmt='#,##0');r++});
-        if(g.members.length>1)[2,...K.map((_,ki)=>4+ki),cT,cN].forEach(c=>ws.mergeCells(r0,c,r-1,c));
-      });
-      const tr=ws.getRow(r);tr.getCell(3).value='Tổng';
-      [...K.map((_,ki)=>4+ki),cT].forEach(c=>tr.getCell(c).value={formula:`SUM(${L(c)}8:${L(c)}${r-1})`});tr.getCell(cM).value={formula:`SUM(${L(cM)}8:${L(cM)}${r-1})`};tr.getCell(cM).numFmt='#,##0';
+      hdrRow(ws,7,['Stt','Họ và tên',...K.map(k=>'Khu '+k),'Tổng số phòng','Số phòng tính lương','Tiền công /phòng','Tiền phụ cấp','Tiền công','Ghi chú (phòng đã dọn)']);
+      const cT=2+K.length+1,cS=cT+1,cR=cS+1,cP=cR+1,cM=cP+1,cN=cM+1,L=n=>ws.getColumn(n).letter;let r=8;
+      P.forEach((m,i)=>{const row=ws.getRow(r);
+        row.getCell(1).value=i+1;row.getCell(2).value=m.u.name;K.forEach((k,ki)=>{if(m.byKhu[k])row.getCell(3+ki).value=m.byKhu[k]});
+        row.getCell(cT).value={formula:`SUM(${L(3)}${r}:${L(2+K.length)}${r})`,result:m.rooms.length};row.getCell(cS).value=Math.round(m.credit*100)/100;row.getCell(cR).value=m.rate;
+        row.getCell(cM).value={formula:`${L(cR)}${r}*${L(cS)}${r}+${L(cP)}${r}`,result:m.money};row.getCell(cN).value=roomsText(m.rooms)+(Math.abs(m.credit-m.rooms.length)>0.005?' (có phòng làm chung, chia đều)':'');
+        for(let c=1;c<=nc;c++){const x=row.getCell(c);x.border=B;x.font={name:TNR};x.alignment={vertical:'middle',horizontal:c===2||c===cN?'left':'center',wrapText:c===cN}}
+        [cR,cM].forEach(c=>row.getCell(c).numFmt='#,##0');r++});
+      const tr=ws.getRow(r);tr.getCell(2).value='Tổng';
+      [...K.map((_,ki)=>3+ki),cT,cS,cM].forEach(c=>tr.getCell(c).value={formula:`SUM(${L(c)}8:${L(c)}${r-1})`});tr.getCell(cM).numFmt='#,##0';
       for(let c=1;c<=nc;c++){const x=tr.getCell(c);x.border=B;x.font={name:TNR,bold:true};x.alignment={horizontal:'center'}}
-      ws.columns.forEach((c,i)=>c.width=i===0?6:i===1?7:i===2?26:i===cN-1?46:i>=3&&i<3+K.length?9:14);
+      ws.columns.forEach((c,i)=>c.width=i===0?6:i===1?26:i===cN-1?46:i>=2&&i<2+K.length?9:14);
       signs(ws,r+2,nc);
     }
     { // trang tổng tháng
