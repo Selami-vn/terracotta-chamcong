@@ -363,9 +363,9 @@ const mapObj=o=>o?Object.entries(o).map(([id,v])=>({...v,id})):[];
 const ukey=un=>'u-'+String(un).replace(/\./g,','); // Firebase không cho dấu chấm trong khoá
 /* Vai trò: staff = nhân sự thời vụ (chấm công), còn lại là tài khoản quản lý.
    Khoá 'admin' giữ nguyên trong dữ liệu nhưng nay là Trưởng BP Kế toán (toàn quyền). */
-const ROLES={admin:'Trưởng bộ phận Kế toán (toàn quyền)',acc:'Nhân viên Kế toán',hr_head:'Trưởng bộ phận Nhân sự',hr:'Nhân viên Nhân sự',dept_head:'Trưởng bộ phận (các bộ phận khác)',staff:'Nhân sự thời vụ (chấm công)'};
-const ROLE_SHORT={admin:'Trưởng BP Kế toán',acc:'NV Kế toán',hr_head:'Trưởng BP Nhân sự',hr:'NV Nhân sự',dept_head:'Trưởng BP',acc_head:'Trưởng BP Kế toán',staff:'Thời vụ'};
-const PERM_ROLES=['acc','hr_head','hr','dept_head'];
+const ROLES={admin:'Trưởng bộ phận Kế toán (toàn quyền)',acc:'Nhân viên Kế toán',hr_head:'Trưởng bộ phận Nhân sự',hr:'Nhân viên Nhân sự',hk_head:'Trưởng bộ phận Buồng phòng',dept_head:'Trưởng bộ phận (các bộ phận khác)',staff:'Nhân sự thời vụ (chấm công)'};
+const ROLE_SHORT={admin:'Trưởng BP Kế toán',acc:'NV Kế toán',hr_head:'Trưởng BP Nhân sự',hr:'NV Nhân sự',hk_head:'Trưởng BP Buồng phòng',dept_head:'Trưởng BP',acc_head:'Trưởng BP Kế toán',staff:'Thời vụ'};
+const PERM_ROLES=['acc','hr_head','hr','hk_head','dept_head'];
 /* Phân quyền: mỗi dòng là một việc, mỗi cột là một vị trí. Trưởng BP Kế toán luôn có toàn quyền. */
 const PERM_ROWS=[
   {g:'Chấm công'},
@@ -380,6 +380,8 @@ const PERM_ROWS=[
   {k:'staff_a',t:'Thêm nhân sự (từng người, hàng loạt)'},
   {k:'staff_e',t:'Sửa thông tin, khoá, cấp lại mật khẩu'},
   {k:'rqp_e',t:'Duyệt yêu cầu sửa thông tin cá nhân'},
+  {g:'Phòng khoán'},
+  {k:'khx_e',t:'Xác nhận, sửa phòng khoán hằng ngày'},
   {g:'Phạm vi và quản trị'},
   {k:'own',t:'Chỉ thấy nhân sự thuộc bộ phận của mình'},
   {k:'_top',t:'Tạo tài khoản quản lý, phân quyền, cài đặt',lock:true},
@@ -388,6 +390,7 @@ const DEFAULT_PERMS={
   acc:{att_v:true,pay_v:true},
   hr_head:{att_v:true,pay_v:true,staff_v:true,staff_a:true,staff_e:true,rqp_e:true},
   hr:{att_v:true,pay_v:true,staff_v:true},
+  hk_head:{att_v:true,staff_v:true,own:true,khx_e:true},
   dept_head:{att_v:true,staff_v:true,own:true},
 };
 const isMgr=u=>!!(u&&u.role&&u.role!=='staff');
@@ -411,7 +414,7 @@ const CAN={
   viewReq:r=>CAN.decide(r),
   decide:r=>r.type==='shift'?can('rqs_e'):can('rqp_e'),
   anyReq:()=>can('rqs_e')||can('rqp_e'),
-  khConfirm:()=>isTop()||!!(ME&&S.khApprovers&&S.khApprovers[ME.id]===true),
+  khConfirm:()=>isTop()||can('khx_e'),
 };
 const loginKeys=u=>{const a=[];if(u&&isMgr(u)&&u.username)a.push(ukey(u.username));if(u&&u.phone)a.push(normPhone(u.phone));return a};
 const emailOf=(sid,v)=>sid.toLowerCase()+'.v'+v+MAIL_DOMAIN;
@@ -1284,7 +1287,7 @@ async function tabKh(){
     <div class="scroll desk-only"><table class="tbl"><thead><tr><th>Họ tên</th><th>Vào – ra</th><th class="r">Số phòng</th><th class="r">Số phòng thực tính</th><th>Phòng đã báo</th><th>Trạng thái</th><th></th></tr></thead><tbody>
       ${day.map(s=>{const u=U[s.userId]||{name:'Nhân sự đã xoá'};return `<tr><td><div class="row" style="flex-wrap:nowrap"><img class="avatar" src="${avatar(u)}" alt=""><b>${esc(u.name)}</b></div></td><td class="nw">${hm(s.inAt)} → ${s.outAt?hm(s.outAt):'…'}</td><td class="r">${roomsOf(s).length}</td><td class="r"><b class="${Math.abs(real(s)-roomsOf(s).length)>0.005?'rsh':''}">${fmtRoom(real(s))}</b></td><td class="sm" style="min-width:300px">${rtxt(s)}</td><td>${st(s)}</td><td class="nw">${act(s)}</td></tr>`}).join('')||'<tr><td colspan="7" class="muted" style="text-align:center;padding:16px">Ngày này không có ca khoán.</td></tr>'}
     </tbody></table></div>
-    <p class="muted sm">Số phòng thực tính: phòng nhiều người cùng dọn thì chia đều (2 người 0,5 · 3 người 0,33 · 4 người 0,25). Chỉ phòng đã xác nhận mới được tính vào lương khoán. Ca đang làm (chưa check out) xác nhận sau khi nhân viên check out. Mỗi lần sửa phòng đều được ghi lịch sử.</p>`;
+    <p class="muted sm">Số phòng thực tính: phòng nhiều người cùng dọn thì chia đều (2 người 0,5 · 3 người 0,33 · 4 người 0,25). Chỉ phòng đã xác nhận mới được tính vào lương khoán. Ai được xác nhận phòng khoán: chỉnh ở Nhân sự → Nội bộ → Phân quyền (dòng Phòng khoán). Ca đang làm (chưa check out) xác nhận sau khi nhân viên check out. Mỗi lần sửa phòng đều được ghi lịch sử.</p>`;
 }
 /* Tính lại số phòng sau khi chia cho mọi ca khoán trong ngày, lưu vào ca để nhân viên xem được (nhân viên không đọc được ca người khác) */
 async function recalcKhDay(day){
@@ -1578,7 +1581,7 @@ let USUB='tv',UFILT='all';
 async function tabUsers(){
   const {users,shifts}=await loadAll();
   const openIds=new Set(shifts.filter(s=>!s.outAt).map(s=>s.userId));
-  const ord={admin:0,acc:1,hr_head:2,hr:3,dept_head:4,staff:9};
+  const ord={admin:0,acc:1,hr_head:2,hr:3,hk_head:4,dept_head:5,staff:9};
   const list=users.sort((a,b)=>(ord[a.role]??9)-(ord[b.role]??9)||a.name.localeCompare(b.name,'vi'));
   const mgrs=list.filter(isMgr),khAll=list.filter(u=>!isMgr(u)&&isKH(u)),staffAll=list.filter(u=>!isMgr(u)&&(USUB==='kh'?isKH(u):!isKH(u))),tvN=list.filter(u=>!isMgr(u)&&!isKH(u)).length;
   const nOn=staffAll.filter(u=>u.active).length,nOff=staffAll.length-nOn;
@@ -1618,7 +1621,7 @@ async function tabUsers(){
 }
 /* ---- Phân quyền theo vị trí: Xem / Thêm / Sửa (chỉ Trưởng BP Kế toán được tick) ---- */
 let PERM_DRAFT=null;
-const PERM_HEAD={admin:['Trưởng BP Kế toán','TrBP KT'],acc:['NV Kế toán','NV KT'],hr_head:['Trưởng BP Nhân sự','TrBP NS'],hr:['NV Nhân sự','NV NS'],dept_head:['Trưởng BP khác','TrBP khác']};
+const PERM_HEAD={admin:['Trưởng BP Kế toán','TrBP KT'],acc:['NV Kế toán','NV KT'],hr_head:['Trưởng BP Nhân sự','TrBP NS'],hr:['NV Nhân sự','NV NS'],hk_head:['Trưởng BP Buồng phòng','TrBP BP'],dept_head:['Trưởng BP khác','TrBP khác']};
 function renderPerms(){
   const box=$('#permCard');if(!box)return;
   const top=isTop();
@@ -1733,14 +1736,9 @@ async function editUser(id,asMgr,preType){
 
 /* ---- Tab Cài đặt ---- */
 async function tabSet(){
-  const mgrs=(await DB.all('users')).filter(u=>isMgr(u)&&u.role!=='admin'&&u.active).sort((a,b)=>a.name.localeCompare(b.name,'vi'));
   $('#tabBody').innerHTML=`
   <div class="grid2" style="gap:16px;align-items:start;margin-top:14px">
-   <div class="card"><div class="sectionT" style="margin-top:0">Khoán phòng</div>
-    <label>Người xác nhận phòng khoán hằng ngày</label>
-    <div class="khaps">${mgrs.map(u=>`<label class="pown" style="margin:6px 0"><input type="checkbox" class="khap" value="${u.id}" ${S.khApprovers&&S.khApprovers[u.id]?'checked':''}> ${esc(u.name)} <span class="muted sm">· ${ROLE_SHORT[u.role]||''}${u.dept?' · '+esc(u.dept):''}</span></label>`).join('')||'<p class="muted sm">Chưa có tài khoản nội bộ.</p>'}</div>
-    <p class="muted sm">Người được chọn thấy tab <b>Phòng khoán</b>: xem danh sách phòng nhân sự khoán đã báo theo từng ngày, sửa nếu sai và bấm xác nhận. Chỉ phòng đã xác nhận mới được tính lương khoán. Trưởng BP Kế toán luôn xác nhận được.</p>
-   </div>
+
    <div class="card"><div class="sectionT" style="margin-top:0">Thông tin trên bảng lương</div>
     <label>Tên công ty</label><input id="s_co" value="${esc(S.company)}">
     <label>Địa chỉ dòng 1</label><input id="s_a1" value="${esc(S.addr1)}">
@@ -1777,7 +1775,6 @@ async function tabSet(){
 }
 async function saveSettings(){
   const v=s=>$(s).value.trim();
-  S.khApprovers=Object.fromEntries([...document.querySelectorAll('.khap:checked')].map(e=>[e.value,true]));
   Object.assign(S,{company:v('#s_co'),addr1:v('#s_a1'),addr2:v('#s_a2'),title:v('#s_ti'),roundMin:+$('#s_rd').value,defaultRate:+$('#s_rt').value||0,
     defaultDept:v('#s_dp'),defaultBank:v('#s_bk'),maxShiftHours:+$('#s_mx').value||14,geoOn:$('#s_geo').checked,geoMode:$('#s_gm').value,geoLat:+$('#s_glat').value||S.geoLat,geoLng:+$('#s_glng').value||S.geoLng,geoRadius:+$('#s_grad').value||500,capOn:$('#s_cap').checked,cap1:$('#s_c1').value||'14:00',cap2:$('#s_c2').value||'22:00',shiftSplit:$('#s_sp').value||'12:00',signerNames:S.signers.map((_,i)=>v('#s_sn'+i))});
   await DB.put('kv',S);toast('Đã lưu cài đặt');renderAdmin();
@@ -2038,7 +2035,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
 
 
 
-const PV_ROLES={ketoan:['Trưởng BP Kế toán','0900000001'],thu:['Chị Thư (xác nhận phòng)','0900000008'],nhansu:['Trưởng BP Nhân sự','0900000003'],khoan:['Bạn làm khoán','0900000006'],khoan2:['Bạn làm khoán 2','0900000007'],thoivu:['Bạn thời vụ','']};
+const PV_ROLES={ketoan:['Trưởng BP Kế toán','0900000001'],thu:['Chị Thư (xác nhận phòng)','0900000008'],nhansu:['Trưởng BP Nhân sự','0900000003'],dat:['Anh Đạt (Trưởng BP khác)','0900000005'],khoan:['Bạn làm khoán','0900000006'],khoan2:['Bạn làm khoán 2','0900000007'],thoivu:['Bạn thời vụ','']};
 const PV_ROLE=(location.hash.match(/^#pv-([a-z0-9]+)/)||[])[1];
 async function pvLogin(role){
   let ph=PV_ROLES[role][1];
@@ -2057,7 +2054,7 @@ async function pvMain(){
   // trang ngoài: dựng dữ liệu mẫu 1 lần rồi mở 2 khung
   document.body.classList.add('pvshell');document.getElementById('pvbar').remove();
   document.getElementById('app').innerHTML='<div class="pvs-wait">Đang dựng dữ liệu mẫu, chờ khoảng 15–20 giây…</div>';
-  const PV_VER='20261207114948';if(window.__LS.getItem('pv_ver')!==PV_VER){['mock_db','mock_accounts'].forEach(k=>window.__LS.removeItem(k));try{Object.keys(localStorage).filter(k=>k.startsWith('mock_cur_')).forEach(k=>window.__LS.removeItem(k))}catch(e){}window.__LS.setItem('pv_ver',PV_VER)}
+  const PV_VER='20261207115124';if(window.__LS.getItem('pv_ver')!==PV_VER){['mock_db','mock_accounts'].forEach(k=>window.__LS.removeItem(k));try{Object.keys(localStorage).filter(k=>k.startsWith('mock_cur_')).forEach(k=>window.__LS.removeItem(k))}catch(e){}window.__LS.setItem('pv_ver',PV_VER)}
   await previewBoot();try{await fbAuth.signOut()}catch(e){}
   const cur={web:'ketoan',app:'khoan'};
   const frame=(side)=>{const f=document.createElement('iframe');f.className='pvs-frame';f.allow='camera; geolocation';f.src=location.pathname+'#pv-'+cur[side]+'-'+Date.now();return f};
@@ -2065,7 +2062,7 @@ async function pvMain(){
   document.getElementById('app').innerHTML=`<div class="pvs-head"><span>🧪 BẢN XEM THỬ · dữ liệu mẫu, không đụng dữ liệu thật · không cần đăng nhập</span><span style="flex:1"></span><button id="pvreset">Làm lại dữ liệu mẫu</button></div>
     <div class="pvs-wrap"><div class="pvs-col web"><h3>💻 Giao diện web (máy tính)</h3><div class="pvs-roles" id="r-web"></div><div id="f-web"></div><div class="pvs-note">Bấm ↻ ở vai đang chọn để tải lại khi bên điện thoại vừa báo phòng.</div></div>
     <div class="pvs-col app"><h3>📱 App (điện thoại)</h3><div class="pvs-roles" id="r-app"></div><div id="f-app"></div></div></div>`;
-  const draw=side=>{document.getElementById('r-'+side).innerHTML=roles(side,side==='web'?['ketoan','thu','nhansu']:['khoan','khoan2','thoivu','thu'])+`<button data-side="${side}" data-r="${cur[side]}" title="Tải lại">↻</button>`;
+  const draw=side=>{document.getElementById('r-'+side).innerHTML=roles(side,side==='web'?['ketoan','thu','nhansu','dat']:['khoan','khoan2','thoivu','thu'])+`<button data-side="${side}" data-r="${cur[side]}" title="Tải lại">↻</button>`;
     const box=document.getElementById('f-'+side);box.innerHTML='';box.appendChild(frame(side));
     document.querySelectorAll('#r-'+side+' button').forEach(b=>b.onclick=()=>{cur[side]=b.dataset.r;draw(side)})};
   draw('web');draw('app');
@@ -2087,13 +2084,12 @@ async function previewBoot(){
   await loadMe(c.user);
   await makeDemo();
   const used=new Set((await DB.all('users')).map(u=>u.username));
-  for(const [name,role,phone,dept] of [['Lê Thu Kế','acc','0900000002','Kế toán'],['Đặng Tấn Được','hr_head','0900000003','Nhân sự'],['Võ Thị Kim Vy','hr','0900000004','Nhân sự'],['Nguyễn Thị Phòng','dept_head','0900000005','Buồng phòng']]){
+  for(const [name,role,phone,dept] of [['Lê Thu Kế','acc','0900000002','Kế toán'],['Đặng Tấn Được','hr_head','0900000003','Nhân sự'],['Võ Thị Kim Vy','hr','0900000004','Nhân sự'],['Trần Văn Đạt','dept_head','0900000005','Bếp']]){
     const un=makeUsername(name,used);used.add(un);
     await DB.put('users',{id:uid(),name,username:un,role,active:true,dept,phone,_newPw:'123456',mustChange:false,createdAt:new Date().toISOString()});
   }
   // nhóm làm khoán + chị Thư xác nhận phòng (dữ liệu mẫu)
-  const thu=uid();await DB.put('users',{id:thu,name:'Lê Thị Anh Thư',username:makeUsername('Lê Thị Anh Thư',used),role:'dept_head',active:true,dept:'Buồng phòng',phone:'0900000008',_newPw:'123456',mustChange:false,createdAt:new Date().toISOString()});
-  await fbDb.ref('settings/khApprovers').set({[thu]:true});
+  const thu=uid();await DB.put('users',{id:thu,name:'Lê Thị Anh Thư',username:makeUsername('Lê Thị Anh Thư',used),role:'hk_head',active:true,dept:'Buồng phòng',phone:'0900000008',_newPw:'123456',mustChange:false,createdAt:new Date().toISOString()});
   const khs=[];for(const [name,phone] of [['Hoàng Thị Hồng Anh','0900000006'],['Nguyễn Thị Phùng Hân','0900000007'],['Trần Thị Phước','0900000009'],['Võ Thị Thủy Cúc','0900000010']]){const id=uid();khs.push(id);
     await DB.put('users',{id,name,username:makeUsername(name,used),role:'staff',type:'KH',active:true,dept:'Buồng phòng',rate:100000,bank:'MBbank',phone,_newPw:'123456',mustChange:false,createdAt:new Date().toISOString()})}
   const day=(n,h,m)=>{const d=new Date();d.setDate(d.getDate()-n);d.setHours(h,m,0,0);return d.toISOString()};
