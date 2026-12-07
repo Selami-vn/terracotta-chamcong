@@ -861,7 +861,7 @@ function shiftCard(s,reqs,canReport){
   return `<div class="scard"><div class="row" style="flex-wrap:nowrap">
     <div class="sdate"><b>${dm(s.inAt)}</b><span>${['CN','T2','T3','T4','T5','T6','T7'][new Date(s.inAt).getDay()]}</span></div>
     <div class="sp"><div class="b">${hm(s.inAt)} → ${s.outAt?hm(s.outAt):'…'} <span class="muted sm">· ${s.kh?'Khoán phòng':'Ca '+shiftInfo(s).ca}</span></div>
-      <div class="sm">${s.kh?`<b>${roomsOf(s).length} phòng</b>${s.outAt?(s.khOk?' <span class="tag ok">Đã xác nhận</span>':' <span class="tag warn">Chờ xác nhận</span>'):' <span class="tag open">Đang làm</span>'}${roomsOf(s).length?`<div class="muted sm">${esc(roomsText(roomsOf(s)))}</div>`:''}`:s.outAt?`${fmtHM(shiftMinutes(s))} · <b>${money(shiftMoney(s))}đ</b>`:'<span class="tag open">Đang làm</span>'}
+      <div class="sm">${s.kh?`<b>${roomsOf(s).length} phòng</b>${s.khOk&&s.khCredit!=null&&Math.abs(s.khCredit-roomsOf(s).length)>0.005?` · tính <b>${fmtRoom(s.khCredit)} phòng</b> (làm chung)`:''}${s.outAt?(s.khOk?' <span class="tag ok">Đã xác nhận</span>':' <span class="tag warn">Chờ xác nhận</span>'):' <span class="tag open">Đang làm</span>'}${roomsOf(s).length?`<div class="muted sm">${esc(roomsText(roomsOf(s)))}</div>`:''}`:s.outAt?`${fmtHM(shiftMinutes(s))} · <b>${money(shiftMoney(s))}đ</b>`:'<span class="tag open">Đang làm</span>'}
       ${clipTag(s)}${s.editedAt?' <span class="tag edit">Quản lý đã sửa</span>':''}${pend?' <span class="tag open">Đang chờ duyệt sửa giờ</span>':''}</div></div>
     ${canReport&&!pend&&!s.kh?`<button class="btn ghost sm" data-act="reqShift" data-id="${s.id}">Báo sai giờ</button>`:''}</div></div>`;
 }
@@ -902,9 +902,10 @@ function staffPay(mine,reqs){
   const isCur=SMONTH===ymd(now).slice(0,7);
   return `<div class="monthbar"><button class="btn ghost sm" data-act="smonth" data-d="-1">‹</button><div class="b">Tháng ${mo}/${y}</div><button class="btn ghost sm" data-act="smonth" data-d="1" ${isCur?'disabled':''}>›</button></div>
     <div class="card paycard">
-      ${isKH(ME)?(()=>{const nR=list.filter(s=>s.kh).reduce((a,s)=>a+roomsOf(s).length,0);return `<div class="muted sm">Số phòng đã báo trong tháng</div><div class="big">${nR} phòng</div>
-      <div class="row" style="justify-content:space-around;margin-top:8px"><div><div class="muted sm">Số ca</div><b>${done.length}</b></div><div><div class="muted sm">Đơn giá</div><b>${money(ME.rate)}đ/phòng</b></div></div>
-      <div class="muted sm" style="margin-top:8px">Phòng làm chung nhóm được chia đều cho người cùng dọn. Kế toán chốt tiền khoán cuối tháng.</div>`})():`
+      ${isKH(ME)?(()=>{const ks=list.filter(s=>s.kh),nR=ks.reduce((a,s)=>a+roomsOf(s).length,0),ok=ks.filter(s=>s.khOk),cR=ok.reduce((a,s)=>a+(s.khCredit!=null?s.khCredit:roomsOf(s).length),0),cM=ok.reduce((a,s)=>a+(s.khCredit!=null?s.khCredit:roomsOf(s).length)*(+s.rate||0),0),pend=ks.filter(s=>!s.khOk).reduce((a,s)=>a+roomsOf(s).length,0);
+        return `<div class="muted sm">Tiền khoán tạm tính (phòng đã xác nhận)</div><div class="big">${money(Math.round(cM))}đ</div>
+      <div class="row" style="justify-content:space-around;margin-top:8px"><div><div class="muted sm">Phòng đã báo</div><b>${nR}</b></div><div><div class="muted sm">Phòng tính lương</div><b>${fmtRoom(cR)}</b></div><div><div class="muted sm">Đơn giá</div><b>${money(ME.rate)}đ</b></div></div>
+      <div class="muted sm" style="margin-top:8px">Phòng làm chung được chia đều cho người cùng dọn (2 người dọn 1 phòng thì mỗi người 0,5 phòng).${pend?` Còn ${pend} phòng chờ xác nhận.`:''} Kế toán chốt cuối tháng.</div>`})():`
       <div class="muted sm">Tổng tiền công tạm tính</div><div class="big">${money(tMoney)}đ</div>
       <div class="row" style="justify-content:space-around;margin-top:8px">
         <div><div class="muted sm">Số ca</div><b>${done.length}</b></div><div><div class="muted sm">Tổng giờ</div><b>${fmtHM(tMin)}</b></div><div><div class="muted sm">Đơn giá</div><b>${money(ME.rate)}đ/h</b></div></div>`}
@@ -1107,16 +1108,17 @@ async function loadAll(){let [users,shifts]=await Promise.all([DB.all('users'),D
 /* Bộ lọc Bộ phận + Nhân sự (gõ tên/SĐT để tìm, hoặc chọn trong danh sách gợi ý) */
 let FILT_USERS=[];
 const uLabel=u=>u.name+(u.phone?' · '+fmtPhone(u.phone):'');
-function staffFilterHTML(users,sel,dept,pfx){
+function staffFilterHTML(users,sel,dept,pfx,noKP){
   FILT_USERS=users.filter(u=>u.role==='staff').sort((a,b)=>a.name.localeCompare(b.name,'vi'));
-  const depts=[...DEPTS_TV,...new Set(FILT_USERS.map(u=>normDept(u.dept)).filter(d=>d&&!DEPTS_TV.includes(d)))];
+  const depts=[...DEPTS_TV,...(noKP||!FILT_USERS.some(isKH)?[]:['Khoán phòng']),...new Set(FILT_USERS.map(u=>normDept(u.dept)).filter(d=>d&&!DEPTS_TV.includes(d)))];
   const su=FILT_USERS.find(u=>u.id===sel);
   return `${ownDept()?'':`<div style="min-width:150px"><label>Bộ phận</label><select id="${pfx}d" onchange="refreshUL('${pfx}')"><option value="">Tất cả bộ phận</option>${depts.map(d=>`<option ${d===dept?'selected':''}>${esc(d)}</option>`).join('')}</select></div>`}
     <div style="min-width:220px;flex:1 1 220px;max-width:320px"><label>Nhân sự</label><input id="${pfx}u" list="${pfx}ul" autocomplete="off" placeholder="Gõ tên hoặc SĐT · để trống = tất cả" value="${su?esc(uLabel(su)):''}" onkeydown="if(event.key==='Enter'){event.preventDefault();this.closest('.filters').querySelector('[data-act$=Filter]').click()}" onfocus="this.select()"><datalist id="${pfx}ul">${ulOptions(dept)}</datalist></div>`;
 }
-const ulOptions=dept=>FILT_USERS.filter(u=>!dept||normDept(u.dept)===dept).map(u=>`<option value="${esc(uLabel(u))}"></option>`).join('');
+const deptMatch=(u,dept)=>!dept||(dept==='Khoán phòng'?isKH(u):normDept(u.dept)===dept);
+const ulOptions=dept=>FILT_USERS.filter(u=>deptMatch(u,dept)).map(u=>`<option value="${esc(uLabel(u))}"></option>`).join('');
 function refreshUL(pfx){const d=($('#'+pfx+'d')||{}).value||'';$('#'+pfx+'ul').innerHTML=ulOptions(d);
-  const t=$('#'+pfx+'u').value;if(t){const id=resolveUser(t,true);const u=FILT_USERS.find(x=>x.id===id);if(u&&d&&normDept(u.dept)!==d)$('#'+pfx+'u').value=''}}
+  const t=$('#'+pfx+'u').value;if(t){const id=resolveUser(t,true);const u=FILT_USERS.find(x=>x.id===id);if(u&&d&&!deptMatch(u,d))$('#'+pfx+'u').value=''}}
 function resolveUser(text,quiet){
   const t=String(text||'').trim();if(!t)return '';
   const low=t.toLowerCase(),dig=t.replace(/\D/g,'');
@@ -1182,7 +1184,7 @@ async function tabAtt(){
   const {users,shifts,U}=await loadAll();
   const open=shifts.filter(s=>!s.outAt).sort(byInDesc);
   const noSk=shifts.filter(s=>!s.sk&&!s.kh&&s.outAt);
-  const list=(F.noSk?noSk:shifts.filter(s=>inRange(s.inAt,F.from,F.to))).filter(s=>(!F.user||s.userId===F.user)&&(!F.dept||normDept((U[s.userId]||{}).dept)===F.dept)).sort(byInDesc);
+  const list=(F.noSk?noSk:shifts.filter(s=>inRange(s.inAt,F.from,F.to))).filter(s=>(!F.user||s.userId===F.user)&&(!F.dept||(F.dept==='Khoán phòng'?!!s.kh:!s.kh&&normDept((U[s.userId]||{}).dept)===F.dept))).sort(byInDesc);
   const done=list.filter(s=>s.outAt);
   const tH=done.filter(s=>!s.kh).reduce((a,s)=>a+shiftHours(s),0),tM=done.reduce((a,s)=>a+shiftMoney(s),0);
   const nowMs=Date.now(),maxMs=(+S.maxShiftHours||14)*3600000;
@@ -1281,11 +1283,18 @@ async function tabKh(){
     </tbody></table></div>
     <p class="muted sm">Chỉ phòng đã xác nhận mới được tính vào lương khoán. Ca đang làm (chưa check out) xác nhận sau khi nhân viên check out. Mỗi lần sửa phòng đều được ghi lịch sử.</p>`;
 }
+/* Tính lại số phòng sau khi chia cho mọi ca khoán trong ngày, lưu vào ca để nhân viên xem được (nhân viên không đọc được ca người khác) */
+async function recalcKhDay(day){
+  const ks=(await DB.all('shifts')).filter(s=>s.kh&&ymd(s.inAt)===day);
+  const who={};for(const s of ks)for(const r of new Set(roomsOf(s)))(who[r]=who[r]||new Set()).add(s.userId);
+  for(const s of ks){let c=0;for(const r of new Set(roomsOf(s)))c+=1/who[r].size;c=Math.round(c*100)/100;if(s.khCredit!==c){s.khCredit=c;await DB.put('shifts',s)}}
+}
 async function khConfirm(ids,undo){
   if(!CAN.khConfirm())return;
   if(undo&&!confirm('Bỏ xác nhận ca này? Phòng của ca sẽ không được tính lương cho tới khi xác nhận lại.'))return;
   const at=new Date().toISOString();let n=0;
   try{for(const id of ids){const s=await DB.get('shifts',id);if(!s||!s.kh||(!undo&&!s.outAt))continue;if(undo)delete s.khOk;else s.khOk={by:ME.name,at};await DB.put('shifts',s);n++}
+    const days=new Set();for(const id of ids){const s=await DB.get('shifts',id);if(s)days.add(ymd(s.inAt))}for(const d of days)await recalcKhDay(d);
     toast(undo?'Đã bỏ xác nhận':'Đã xác nhận '+n+' ca');renderAdmin()}catch(x){alert('Chưa lưu được: '+(x.message||x))}
 }
 async function editRooms(id){
@@ -1293,7 +1302,7 @@ async function editRooms(id){
   const rooms=await pickRooms(roomsOf(s),{title:'Sửa phòng đã dọn',hint:'Quản lý sửa lại danh sách phòng. Mỗi lần sửa được ghi vào lịch sử.'});if(!rooms)return;
   const note=prompt('Lý do sửa phòng:','');if(note===null)return;
   const before=shSnap(s);s.rooms=rooms;logEdit(s,before,note||'Sửa danh sách phòng');
-  try{await DB.put('shifts',s);toast('Đã lưu '+rooms.length+' phòng');renderAdmin()}catch(x){alert('Chưa lưu được: '+(x.message||x))}
+  try{await DB.put('shifts',s);await recalcKhDay(ymd(s.inAt));toast('Đã lưu '+rooms.length+' phòng');renderAdmin()}catch(x){alert('Chưa lưu được: '+(x.message||x))}
 }
 async function editShift(id){
   if(id?!CAN.editShift():!CAN.addShift())return alert('Bạn chưa được phân quyền điều chỉnh giờ công. Liên hệ Trưởng bộ phận Kế toán.');
@@ -1381,7 +1390,7 @@ async function tabKhoan(){
     <div class="filters" style="margin-top:10px">
       <div><label>Từ ngày</label><input type="date" id="kf" value="${K.from}"></div>
       <div><label>Đến ngày</label><input type="date" id="kt" value="${K.to}"></div>
-      ${staffFilterHTML(kUsers,K.user,K.dept,'k')}
+      ${staffFilterHTML(kUsers,K.user,K.dept,'k',true)}
       <button class="btn" data-act="khFilter">Tính</button><div class="sp"></div>
       <button class="btn ghost" data-act="khPrint">🖨️ In / Lưu PDF</button>
       <button class="btn green" data-act="khXlsx">⬇️ Xuất Excel</button>
@@ -1526,7 +1535,7 @@ async function tabPay(){
     <div class="filters" style="margin-top:10px">
       <div><label>Từ ngày</label><input type="date" id="pf" value="${P.from}"></div>
       <div><label>Đến ngày</label><input type="date" id="pt" value="${P.to}"></div>
-      ${staffFilterHTML(users,P.user,P.dept,'p')}
+      ${staffFilterHTML(users.filter(u=>!isKH(u)),P.user,P.dept,'p',true)}
       <button class="btn" data-act="payFilter">Tính</button><div class="sp"></div>
       <button class="btn ghost" data-act="payPrint">🖨️ In / Lưu PDF</button>
       <button class="btn green" data-act="payXlsx">⬇️ Xuất Excel</button>
@@ -2043,6 +2052,7 @@ async function pvMain(){
   // trang ngoài: dựng dữ liệu mẫu 1 lần rồi mở 2 khung
   document.body.classList.add('pvshell');document.getElementById('pvbar').remove();
   document.getElementById('app').innerHTML='<div class="pvs-wait">Đang dựng dữ liệu mẫu, chờ khoảng 15–20 giây…</div>';
+  const PV_VER='20261207113314';if(window.__LS.getItem('pv_ver')!==PV_VER){['mock_db','mock_accounts'].forEach(k=>window.__LS.removeItem(k));try{Object.keys(localStorage).filter(k=>k.startsWith('mock_cur_')).forEach(k=>window.__LS.removeItem(k))}catch(e){}window.__LS.setItem('pv_ver',PV_VER)}
   await previewBoot();try{await fbAuth.signOut()}catch(e){}
   const cur={web:'ketoan',app:'khoan'};
   const frame=(side)=>{const f=document.createElement('iframe');f.className='pvs-frame';f.allow='camera; geolocation';f.src=location.pathname+'#pv-'+cur[side]+'-'+Date.now();return f};
@@ -2054,7 +2064,7 @@ async function pvMain(){
     const box=document.getElementById('f-'+side);box.innerHTML='';box.appendChild(frame(side));
     document.querySelectorAll('#r-'+side+' button').forEach(b=>b.onclick=()=>{cur[side]=b.dataset.r;draw(side)})};
   draw('web');draw('app');
-  document.getElementById('pvreset').onclick=()=>{['mock_db','mock_accounts','mock_cur_[DEFAULT]','mock_cur_sec'].forEach(k=>window.__LS.removeItem(k));location.reload()};
+  document.getElementById('pvreset').onclick=()=>{window.__LS.removeItem('pv_ver');location.reload()};
 }
 
 function pvToggle(){const e=document.getElementById('pvacc');e.style.display=e.style.display==='none'?'block':'none'}
@@ -2085,6 +2095,7 @@ async function previewBoot(){
   const K42=ROOM_KHU['42'],K43=ROOM_KHU['43'],K30=ROOM_KHU['30'];
   const plan=[[2,[0,1],K42,true],[2,[2,3],K43.slice(0,12),true],[1,[0,1],K30.slice(0,10),false],[1,[2],K43.slice(0,6),false],[1,[3],K43.slice(6,12),false]];
   for(const [n,who,rooms,ok] of plan)for(const i of who){await DB.put('shifts',{id:uid(),userId:khs[i],inAt:day(n,8,5+i),outAt:day(n,15,40+i),rate:100000,kh:true,rooms:rooms.slice(),pin:false,pout:false,createdAt:day(n,8,5),...(ok?{khOk:{by:'Lê Thị Anh Thư',at:day(n,17,30)}}:{})})}
+  for(const n of [1,2])await recalcKhDay(ymd(new Date(day(n,8,0))));
   const st=await val('staff');const up={};for(const k in st)up['staff/'+k+'/mustChange']=false;await fbDb.ref().update(up);
   await fbAuth.signOut();ME=null;
   const _pa=document.getElementById('pvacc');if(_pa)_pa.style.display='block';
