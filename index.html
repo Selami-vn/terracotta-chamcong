@@ -781,7 +781,7 @@ function shiftCard(s,reqs,canReport){
     <div class="sp"><div class="b">${hm(s.inAt)} → ${s.outAt?hm(s.outAt):'…'} <span class="muted sm">· ${s.kh?'Khoán phòng':'Ca '+shiftInfo(s).ca}</span></div>
       <div class="sm">${s.kh?`<b>${roomsOf(s).length} phòng</b>${s.outAt?(s.khOk?' <span class="tag ok">Đã xác nhận</span>':' <span class="tag warn">Chờ xác nhận</span>'):' <span class="tag open">Đang làm</span>'}${roomsOf(s).length?`<div class="muted sm">${esc(roomsText(roomsOf(s)))}</div>`:''}`:s.outAt?`${fmtHM(shiftMinutes(s))} · <b>${money(shiftMoney(s))}đ</b>`:'<span class="tag open">Đang làm</span>'}
       ${clipTag(s)}${s.editedAt?' <span class="tag edit">Quản lý đã sửa</span>':''}${pend?' <span class="tag open">Đang chờ duyệt sửa giờ</span>':''}</div></div>
-    ${canReport&&!pend?`<button class="btn ghost sm" data-act="reqShift" data-id="${s.id}">Báo sai giờ</button>`:''}</div></div>`;
+    ${canReport&&!pend&&!s.kh?`<button class="btn ghost sm" data-act="reqShift" data-id="${s.id}">Báo sai giờ</button>`:''}</div></div>`;
 }
 function staffHome(mine,reqs){
   const now=new Date(),open=mine.find(s=>!s.outAt);
