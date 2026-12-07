@@ -1094,7 +1094,7 @@ async function renderAdmin(){
   const canReq=CAN.anyReq();
   const nKh=CAN.khConfirm()?(await DB.all('shifts')).filter(s=>s.kh&&s.outAt&&!s.khOk).length:0;
   const nReq=canReq?(await DB.all('requests').then(async rs=>{const U=Object.fromEntries((await DB.all('users')).map(u=>[u.id,u]));return rs.filter(r=>r.status==='pending'&&CAN.decide(r)&&inScope(U[r.userId]))})).length:0;
-  const tabs=[CAN.viewAtt()&&['att','📋 Chấm công'],CAN.viewPay()&&['pay','💰 Bảng lương'],canReq&&['req','📝 Yêu cầu'+(nReq?` <span class="badge">${nReq}</span>`:'')],CAN.khConfirm()&&['kh','🧹 Phòng khoán'+(nKh?` <span class="badge">${nKh}</span>`:'')],CAN.users()&&['users','👥 Nhân sự'],CAN.settings()&&['set','⚙️ Cài đặt']].filter(Boolean);
+  const tabs=[CAN.viewAtt()&&['att','📋 Chấm công'],CAN.khConfirm()&&['kh','🧹 Phòng khoán'+(nKh?` <span class="badge">${nKh}</span>`:'')],CAN.viewPay()&&['pay','💰 Bảng lương'],canReq&&['req','📝 Yêu cầu'+(nReq?` <span class="badge">${nReq}</span>`:'')],CAN.users()&&['users','👥 Nhân sự'],CAN.settings()&&['set','⚙️ Cài đặt']].filter(Boolean);
   if(!tabs.length){$('#app').innerHTML=header(ROLES[ME.role]||'Quản lý')+'<main class="wrap"><div class="card" style="margin-top:16px;text-align:center"><div class="b">Tài khoản chưa được phân quyền</div><p class="muted">Liên hệ Trưởng bộ phận Kế toán để được cấp quyền xem.</p></div></main>';return}
   if(!tabs.some(t=>t[0]===TAB))TAB=tabs[0][0];
   const MN={att:['📋','Chấm công'],pay:['💰','Lương'],req:['📝','Yêu cầu'],kh:['🧹','Phòng'],users:['👥','Nhân sự'],set:['⚙️','Cài đặt']};
@@ -2057,7 +2057,7 @@ async function pvMain(){
   // trang ngoài: dựng dữ liệu mẫu 1 lần rồi mở 2 khung
   document.body.classList.add('pvshell');document.getElementById('pvbar').remove();
   document.getElementById('app').innerHTML='<div class="pvs-wait">Đang dựng dữ liệu mẫu, chờ khoảng 15–20 giây…</div>';
-  const PV_VER='20261207114646';if(window.__LS.getItem('pv_ver')!==PV_VER){['mock_db','mock_accounts'].forEach(k=>window.__LS.removeItem(k));try{Object.keys(localStorage).filter(k=>k.startsWith('mock_cur_')).forEach(k=>window.__LS.removeItem(k))}catch(e){}window.__LS.setItem('pv_ver',PV_VER)}
+  const PV_VER='20261207114948';if(window.__LS.getItem('pv_ver')!==PV_VER){['mock_db','mock_accounts'].forEach(k=>window.__LS.removeItem(k));try{Object.keys(localStorage).filter(k=>k.startsWith('mock_cur_')).forEach(k=>window.__LS.removeItem(k))}catch(e){}window.__LS.setItem('pv_ver',PV_VER)}
   await previewBoot();try{await fbAuth.signOut()}catch(e){}
   const cur={web:'ketoan',app:'khoan'};
   const frame=(side)=>{const f=document.createElement('iframe');f.className='pvs-frame';f.allow='camera; geolocation';f.src=location.pathname+'#pv-'+cur[side]+'-'+Date.now();return f};
