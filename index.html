@@ -96,7 +96,7 @@ label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
 .scroll{overflow:auto;border:1px solid var(--line);border-radius:12px}
 .thumb{width:46px;height:46px;object-fit:cover;border-radius:8px;cursor:zoom-in;vertical-align:middle;margin-right:6px;border:1px solid var(--line)}
 .avatar{width:40px;height:40px;border-radius:50%;object-fit:cover;background:#f1ebe6;border:1px solid var(--line)}
-.tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:600}
+.tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap}
 .tag.open{background:#fff1e6;color:var(--orange)}
 .tag.warn{background:#fdecec;color:var(--red)}
 .tag.edit{background:#eef3ff;color:#3756b5}
@@ -118,6 +118,23 @@ label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
 .shpick button b{font-size:20px}.shpick button span{font-size:12px;color:var(--muted)}.shpick button i{font-style:normal;font-size:11px;color:#008a68}
 .shpick button.on{background:#00AC82;color:#fff;border-color:#00AC82}.shpick button.on span,.shpick button.on i{color:#fff}
 .odet{margin-top:10px}
+.rfl{display:grid;grid-template-columns:46px repeat(4,1fr);gap:5px;align-items:center;margin-bottom:5px}.rfl>span{white-space:nowrap}
+.rk{border:1px solid var(--line);background:#fff;border-radius:9px;padding:6px 2px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;position:relative;color:inherit;white-space:nowrap;min-width:0}
+.rk.on{border-color:var(--brown);background:#fbf1ea;color:var(--brown);font-weight:700}.rk i{font-style:normal;background:#00AC82;color:#fff;border-radius:8px;font-size:10px;padding:0 4px;margin-left:3px;vertical-align:1px}
+.rgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;max-height:38vh;overflow:auto}@media(min-width:560px){.rgrid{grid-template-columns:repeat(8,1fr)}}
+.rr{border:1px solid var(--line);background:#fff;border-radius:9px;padding:9px 0;font:inherit;font-size:14px;font-weight:700;cursor:pointer;color:inherit;min-width:0}
+.rr.on{background:#00AC82;border-color:#00AC82;color:#fff}
+.rsum{margin-top:10px;font-size:13px;background:#fbf7f3;border-radius:10px;padding:8px 10px;max-height:90px;overflow:auto}
+.rsh{color:#A14C24;font-weight:700}.khaps{max-height:220px;overflow:auto}
+.stats.s4{grid-template-columns:repeat(4,1fr)}@media(max-width:700px){.stats.s4{grid-template-columns:1fr 1fr}}
+.stat.click{cursor:pointer}.stat.click:hover{border-color:var(--brown)}
+.rlist{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.rlist span{background:#fff;border:1px solid var(--line);border-radius:8px;padding:3px 8px;font-weight:700;font-size:13px}
+.sheet.hk .hkdep{font-style:italic;font-size:13px;margin-top:4px}.sheet.hk .hkd{display:flex;justify-content:space-between;font-weight:700;margin:6px 0}
+.sheet.hk .hkdl{text-align:right;font-style:italic;margin-top:10px}.sign4{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;margin-top:8px;font-size:14px}.sign4 .sp4{height:70px}
+.hkpend{font-family:system-ui,sans-serif;font-size:13px;color:#b4530f;background:#fff4ec;border:1px dashed #f0a57a;border-radius:8px;padding:6px 10px;margin-top:8px}
+@media print{.hkpend{display:none}}
+.pbreak{page-break-after:always;height:1px}
+.rbox{background:#fbf7f3;border-radius:12px;padding:10px 12px;margin:8px 0}
 .hist{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}.hist .hrow{padding:7px 0;border-bottom:1px dashed var(--line)}.hist s{color:var(--muted)}
 .sksel{padding:4px 6px;font-size:13px;border-radius:8px;border:1px solid #F05F22;background:#fff7f2;color:var(--brown);width:auto;margin-top:2px}.odet[hidden]{display:none}
 
@@ -211,6 +228,7 @@ html{scroll-padding-bottom:110px}
   body>*:not(#printArea){display:none!important}
   #printArea{display:block}
   .sheet{min-width:0}
+  .sheet.hk{font-size:11px}.sheet.hk h2{font-size:17px}.sheet.hk table{width:100%;table-layout:auto}.sheet.hk th,.sheet.hk td{padding:3px 4px}.sheet.hk td.det{font-size:9.5px;line-height:1.3}.sheet.hk .hd img{height:40px}.sign4 .sp4{height:55px}
 }
 </style>
 </head>
@@ -271,9 +289,9 @@ const mapObj=o=>o?Object.entries(o).map(([id,v])=>({...v,id})):[];
 const ukey=un=>'u-'+String(un).replace(/\./g,','); // Firebase không cho dấu chấm trong khoá
 /* Vai trò: staff = nhân sự thời vụ (chấm công), còn lại là tài khoản quản lý.
    Khoá 'admin' giữ nguyên trong dữ liệu nhưng nay là Trưởng BP Kế toán (toàn quyền). */
-const ROLES={admin:'Trưởng bộ phận Kế toán (toàn quyền)',acc:'Nhân viên Kế toán',hr_head:'Trưởng bộ phận Nhân sự',hr:'Nhân viên Nhân sự',dept_head:'Trưởng bộ phận (các bộ phận khác)',staff:'Nhân sự thời vụ (chấm công)'};
-const ROLE_SHORT={admin:'Trưởng BP Kế toán',acc:'NV Kế toán',hr_head:'Trưởng BP Nhân sự',hr:'NV Nhân sự',dept_head:'Trưởng BP',acc_head:'Trưởng BP Kế toán',staff:'Thời vụ'};
-const PERM_ROLES=['acc','hr_head','hr','dept_head'];
+const ROLES={admin:'Trưởng bộ phận Kế toán (toàn quyền)',acc:'Nhân viên Kế toán',hr_head:'Trưởng bộ phận Nhân sự',hr:'Nhân viên Nhân sự',hk_head:'Trưởng bộ phận Buồng phòng',dept_head:'Trưởng bộ phận (các bộ phận khác)',staff:'Nhân sự thời vụ (chấm công)'};
+const ROLE_SHORT={admin:'Trưởng BP Kế toán',acc:'NV Kế toán',hr_head:'Trưởng BP Nhân sự',hr:'NV Nhân sự',hk_head:'Trưởng BP Buồng phòng',dept_head:'Trưởng BP',acc_head:'Trưởng BP Kế toán',staff:'Thời vụ'};
+const PERM_ROLES=['acc','hr_head','hr','hk_head','dept_head'];
 /* Phân quyền: mỗi dòng là một việc, mỗi cột là một vị trí. Trưởng BP Kế toán luôn có toàn quyền. */
 const PERM_ROWS=[
   {g:'Chấm công'},
@@ -288,6 +306,8 @@ const PERM_ROWS=[
   {k:'staff_a',t:'Thêm nhân sự (từng người, hàng loạt)'},
   {k:'staff_e',t:'Sửa thông tin, khoá, cấp lại mật khẩu'},
   {k:'rqp_e',t:'Duyệt yêu cầu sửa thông tin cá nhân'},
+  {g:'Phòng khoán'},
+  {k:'khx_e',t:'Xác nhận, sửa phòng khoán hằng ngày'},
   {g:'Phạm vi và quản trị'},
   {k:'own',t:'Chỉ thấy nhân sự thuộc bộ phận của mình'},
   {k:'_top',t:'Tạo tài khoản quản lý, phân quyền, cài đặt',lock:true},
@@ -296,6 +316,7 @@ const DEFAULT_PERMS={
   acc:{att_v:true,pay_v:true},
   hr_head:{att_v:true,pay_v:true,staff_v:true,staff_a:true,staff_e:true,rqp_e:true},
   hr:{att_v:true,pay_v:true,staff_v:true},
+  hk_head:{att_v:true,staff_v:true,own:true,khx_e:true},
   dept_head:{att_v:true,staff_v:true,own:true},
 };
 const isMgr=u=>!!(u&&u.role&&u.role!=='staff');
@@ -319,6 +340,7 @@ const CAN={
   viewReq:r=>CAN.decide(r),
   decide:r=>r.type==='shift'?can('rqs_e'):can('rqp_e'),
   anyReq:()=>can('rqs_e')||can('rqp_e'),
+  khConfirm:()=>isTop()||can('khx_e'),
 };
 const loginKeys=u=>{const a=[];if(u&&isMgr(u)&&u.username)a.push(ukey(u.username));if(u&&u.phone)a.push(normPhone(u.phone));return a};
 const emailOf=(sid,v)=>sid.toLowerCase()+'.v'+v+MAIL_DOMAIN;
@@ -392,13 +414,13 @@ async function fillPhotos(root=document){
   imgs.forEach(i=>{const [id,k]=i.dataset.ph.split('|');const v=PH['s:'+id+':'+k];if(v&&i.isConnected)i.src=v});
 }
 /* Nhân viên check in / check out: giờ do máy chủ Firebase ghi, không lấy giờ điện thoại */
-async function fbCheckIn(img,geo,sk){
+async function fbCheckIn(img,geo,sk,kh){
   const ref=fbDb.ref('shifts').push();
-  await fbDb.ref().update({['shifts/'+ref.key]:clean({userId:ME.id,inAt:TS(),rate:ME.rate,pin:true,sk:sk||undefined,inGeo:geo||undefined}),['shiftPhoto/'+ref.key+'/in']:img});
+  await fbDb.ref().update({['shifts/'+ref.key]:clean({userId:ME.id,inAt:TS(),rate:ME.rate,pin:true,sk:sk||undefined,kh:kh||undefined,inGeo:geo||undefined}),['shiftPhoto/'+ref.key+'/in']:img});
   PH['s:'+ref.key+':in']=img;return fromShift(ref.key,await val('shifts/'+ref.key));
 }
-async function fbCheckOut(s,img,geo){
-  const up={['shifts/'+s.id+'/outAt']:TS(),['shifts/'+s.id+'/pout']:true,['shiftPhoto/'+s.id+'/out']:img};if(geo)up['shifts/'+s.id+'/outGeo']=geo;
+async function fbCheckOut(s,img,geo,rooms){
+  const up={['shifts/'+s.id+'/outAt']:TS(),['shifts/'+s.id+'/pout']:true,['shiftPhoto/'+s.id+'/out']:img};if(rooms)up['shifts/'+s.id+'/rooms']=rooms.length?rooms:null;if(geo)up['shifts/'+s.id+'/outGeo']=geo;
   try{await fbDb.ref().update(up)}catch(e){if(!geo)throw e;delete up['shifts/'+s.id+'/outGeo'];await fbDb.ref().update(up)} // phòng khi quy tắc cũ chưa cho ghi vị trí lúc ra
   PH['s:'+s.id+':out']=img;return fromShift(s.id,await val('shifts/'+s.id));
 }
@@ -416,12 +438,97 @@ const DEFAULT_SETTINGS={id:'settings',
   addr2:'Phường Xuân Hương - Đà Lạt, Lâm Đồng',
   title:'BẢNG TÍNH LƯƠNG SINH VIÊN LÀM THÊM GIỜ',
   roundMin:1, v2:true, geoOn:true, geoMode:'block', geoLat:11.8948927, geoLng:108.4380538, geoRadius:500, capOn:true, shiftSplit:'12:00', cap1:'14:00', cap2:'22:00', defaultRate:35000, defaultDept:'Nhà hàng', defaultBank:'MBbank', maxShiftHours:14,
-  signers:['Người Lập','Kiểm Tra','Giám sát','Ký duyệt'], signerNames:['','','','']};
+  signers:['Người Lập','Kiểm Tra','Giám sát','Ký duyệt'], signerNames:['','','',''],khDeptName:'Housekeeping Department',khTitle:'BẢNG TÍNH LƯƠNG HK LÀM THÊM GIỜ',khPlace:'Đà Lạt',
+  khSign:[['Người lập bảng','Lê Thị Anh Thư','TBP Lưu Trú'],['Giám Sát','Đặng Tấn Được','TBP Nhân Sự'],['Chấp Thuận','Lê Thị Minh Nguyệt','Giám Đốc Điều Hành'],['Chấp Thuận','Nguyễn Tiến Thành','Tổng Giám Đốc']]};
 let S={...DEFAULT_SETTINGS};
 let ME=null, TAB='att', TIMER=null;
 let F={from:today(),to:today(),user:''};          // bộ lọc tab Chấm công
 let P={from:today(),to:today(),user:''};          // bộ lọc tab Bảng lương
 
+/* ---------- Khoán phòng (Housekeeping) ----------
+   Nhân sự loại KH: check in/out bao nhiêu giờ cũng được, báo lại các phòng đã dọn (chọn theo khu).
+   Lương = số phòng × đơn giá/phòng. Phòng nhiều người cùng báo trong một ngày thì chia đều
+   (như bảng khoán HK: nhóm 4 người dọn 16 phòng → mỗi người 4). */
+const ROOM_KHU={"30": ["3001", "3002", "3003", "3004", "3005", "3006", "3007", "3008", "3009", "3010", "3011", "3012", "3013", "3014", "3015"], "31": ["3101", "3102", "3103", "3104", "3105", "3106", "3107", "3108", "3109", "3110", "3111", "3112", "3113", "3114", "3115"], "32": ["3201", "3202", "3203", "3204", "3205", "3206", "3207", "3208", "3209", "3210", "3211", "3212", "3213", "3214", "3215"], "33": ["3301", "3302", "3303", "3304", "3305", "3306", "3307", "3308", "3309", "3310", "3311", "3312", "3313", "3314", "3315"], "40": ["4001", "4003", "4005", "4007", "4009", "4011", "4013", "4015"], "41": ["4101", "4102", "4103", "4104", "4105", "4106", "4107", "4108", "4109", "4110", "4111", "4112", "4113", "4114", "4115", "4116"], "42": ["4201", "4202", "4203", "4204", "4205", "4206", "4207", "4208", "4209", "4210", "4211", "4212", "4213", "4214", "4215", "4216"], "43": ["4301", "4302", "4303", "4304", "4305", "4306", "4307", "4308", "4309", "4310", "4311", "4312", "4313", "4314", "4315"], "50": ["5001", "5002", "5003", "5004", "5005", "5006", "5007", "5008", "5009", "5010", "5011", "5012", "5013", "5014", "5016"], "51": ["5101", "5102", "5103", "5104", "5105", "5106", "5107", "5108", "5109", "5110", "5111", "5112", "5113", "5114", "5116"], "52": ["5201", "5202", "5203", "5204", "5205", "5206", "5207", "5208", "5209", "5210", "5211", "5212", "5213", "5214", "5216"], "53": ["5301", "5302", "5303", "5304", "5305", "5306", "5307", "5308", "5309", "5310", "5311", "5312", "5313", "5314", "5316"], "60": ["6001", "6002", "6003", "6004", "6005", "6006", "6007", "6008", "6009", "6010", "6011", "6012", "6013", "6014", "6015", "6016"], "61": ["6101", "6102", "6103", "6104", "6105", "6106", "6107", "6108", "6109", "6110", "6111", "6112", "6113", "6114", "6115", "6116"], "62": ["6201", "6202", "6203", "6204", "6205", "6206", "6207", "6208", "6209", "6210", "6211", "6212", "6213", "6214", "6215", "6216"], "63": ["6301", "6302", "6303", "6304", "6305", "6306", "6307", "6308", "6309", "6310", "6311", "6312", "6313", "6314", "6315", "6316"]};
+const KHU_LIST=Object.keys(ROOM_KHU);
+const ROOM_SET=new Set(KHU_LIST.flatMap(k=>ROOM_KHU[k]));
+const roomKhu=r=>KHU_LIST.find(k=>ROOM_KHU[k].includes(String(r)))||'';
+const isKH=u=>!!u&&u.type==='KH';
+const roomsOf=s=>Array.isArray(s.rooms)?s.rooms.filter(Boolean).map(String):(s.rooms?Object.values(s.rooms).map(String):[]);
+const typeLabel=t=>t==='TT'?'Thực tập':t==='KH'?'Khoán phòng':'Thời vụ';
+function roomsByKhu(list){const g={};for(const r of [...list].sort()){const k=roomKhu(r)||'?';(g[k]=g[k]||[]).push(r)}return g}
+const roomsText=list=>Object.entries(roomsByKhu(list)).map(([k,rs])=>`Khu ${k}: ${rs.join(', ')}`).join(' · ');
+/* Hộp chọn phòng: chọn khu → hiện phòng của khu → tick. Trả về danh sách phòng, hoặc null nếu huỷ */
+function pickRooms(selected,opt={}){
+  return new Promise(res=>{
+    const sel=new Set((selected||[]).map(String));let khu=[...sel].map(roomKhu).find(Boolean)||KHU_LIST[0];
+    const floors=[...new Set(KHU_LIST.map(k=>k[0]))];
+    const m=modal(`<h3>${opt.title||'Phòng đã dọn'}</h3><p class="muted sm" style="margin:2px 0 6px">${opt.hint||'Chọn khu rồi tick phòng đã dọn. Làm chung nhóm thì ai cũng tick phòng của nhóm.'}</p>
+      <div class="row" style="gap:8px;margin:6px 0 10px;flex-wrap:nowrap"><input id="rq" inputmode="numeric" placeholder="Gõ số phòng, vd 4201" style="flex:1;min-width:0"><button class="btn ghost sm" id="rqa">Thêm</button></div>
+      <div id="rkhu"></div><div class="row" style="margin:10px 0 6px"><b id="rkt"></b><div class="sp"></div><button class="btn ghost sm" id="rall"></button></div>
+      <div id="rgrid" class="rgrid"></div>
+      <div class="rsum" id="rsum"></div>
+      <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn ghost" data-x="close">Huỷ</button><button class="btn green" id="rok"></button></div>`);
+    const draw=()=>{
+      $('#rkhu',m).innerHTML='<div class="muted sm" style="margin-bottom:4px">Chọn khu:</div>'+floors.map(f=>`<div class="rfl"><span class="muted sm">Tầng ${f}</span>${KHU_LIST.filter(k=>k[0]===f).map(k=>{const n=ROOM_KHU[k].filter(r=>sel.has(r)).length;return `<button class="rk ${k===khu?'on':''}" data-k="${k}">${k}${n?`<i>${n}</i>`:''}</button>`}).join('')}</div>`).join('');
+      const rs=ROOM_KHU[khu],all=rs.every(r=>sel.has(r));
+      $('#rkt',m).textContent=`Khu ${khu} · ${rs.length} phòng`;$('#rall',m).textContent=all?'Bỏ chọn cả khu':'Chọn cả khu';$('#rall',m).dataset.all=all?'1':'';
+      $('#rgrid',m).innerHTML=rs.map(r=>`<button class="rr ${sel.has(r)?'on':''}" data-r="${r}">${r}</button>`).join('');
+      const list=[...sel].sort();
+      $('#rsum',m).innerHTML=list.length?`Đã chọn <b>${list.length} phòng</b>: ${esc(roomsText(list))}`:'<span class="muted">Chưa chọn phòng nào.</span>';
+      $('#rok',m).textContent=(opt.okText||'Lưu')+(list.length?` · ${list.length} phòng`:'');
+      m.querySelectorAll('.rk').forEach(b=>b.onclick=()=>{khu=b.dataset.k;draw()});
+      m.querySelectorAll('.rr').forEach(b=>b.onclick=()=>{const r=b.dataset.r;sel.has(r)?sel.delete(r):sel.add(r);draw()});
+    };
+    const addTyped=()=>{const t=$('#rq',m).value.replace(/\D/g,'');if(!t)return;if(!ROOM_SET.has(t)){toast('Không có phòng '+t+' trong danh sách');return}sel.add(t);khu=roomKhu(t);$('#rq',m).value='';draw()};
+    $('#rq',m).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addTyped()}};$('#rqa',m).onclick=addTyped;
+    $('#rall',m).onclick=()=>{const rs=ROOM_KHU[khu];if($('#rall',m).dataset.all)rs.forEach(r=>sel.delete(r));else rs.forEach(r=>sel.add(r));draw()};
+    let fin=false;const done=v=>{if(fin)return;fin=true;obs.disconnect();res(v)};
+    $('#rok',m).onclick=()=>{const list=[...sel].sort();if(!list.length&&opt.confirmEmpty&&!confirm(opt.confirmEmpty))return;m.close();done(list)};
+    const obs=new MutationObserver(()=>{if(!m.isConnected)done(null)});obs.observe($('#modal-root'),{childList:true});
+    draw();
+  });
+}
+/* ===== LÕI TÍNH LƯƠNG KHOÁN — một nguồn duy nhất cho web, bảng HK, in, PDF, Excel và màn nhân viên =====
+   1) Một phòng trong một ngày tính 1 phòng. Một người báo cùng phòng nhiều lần trong ngày vẫn chỉ tính 1 lần.
+   2) Chỉ ca ĐÃ XÁC NHẬN của nhân sự còn trong hệ thống mới được chia phòng và tính tiền.
+   3) Phòng có n người (đã xác nhận) cùng báo: mỗi người 1/n phòng → các phần của một phòng cộng lại luôn = 1,
+      nên tổng phòng tính lương của cả bảng (không lọc) luôn là số tròn = số phòng thực tế đã dọn.
+   4) Tiền mỗi người mỗi ngày = làm tròn đến đồng (số phòng tính lương × tiền công/phòng). Tiền cả kỳ = cộng tiền các ngày,
+      nên trang tổng hợp luôn khớp đúng từng đồng với các trang ngày. */
+function khCalc(shifts,U,from,to){
+  const ks=shifts.filter(s=>s.kh&&U[s.userId]&&inRange(s.inAt,from,to)).sort((a,b)=>a.inAt.localeCompare(b.inAt));
+  const D={};
+  for(const s of ks){const d=ymd(s.inAt),X=D[d]=D[d]||{who:{},P:{}};
+    const p=X.P[s.userId]=X.P[s.userId]||{u:U[s.userId],rooms:new Set(),pend:new Set(),rate:0,open:false,shifts:0};
+    p.shifts++;if(!s.outAt)p.open=true;
+    if(s.khOk){p.rate=+s.rate||+p.u.rate||0;for(const r of roomsOf(s)){p.rooms.add(r);(X.who[r]=X.who[r]||new Set()).add(s.userId)}}
+    else roomsOf(s).forEach(r=>p.pend.add(r));
+  }
+  for(const X of Object.values(D))for(const p of Object.values(X.P)){
+    p.rooms.forEach(r=>p.pend.delete(r));p.rooms=[...p.rooms].sort();p.pend=[...p.pend].sort();
+    p.share={};p.credit=0;for(const r of p.rooms){const n=X.who[r].size;p.share[r]=n;p.credit+=1/n}
+    p.money=Math.round(p.credit*p.rate);
+  }
+  return D;
+}
+function computeKhoan(shifts,U,from,to,userId,dept){
+  const D=khCalc(shifts,U,from,to),map={};
+  for(const d of Object.keys(D).sort())for(const p of Object.values(D[d].P)){const u=p.u;
+    if(userId&&u.id!==userId)continue;if(dept&&normDept(u.dept)!==dept)continue;
+    const r=map[u.id]=map[u.id]||{u,shifts:0,reported:0,credit:0,money:0,pending:0,days:{},rates:new Set()};
+    r.shifts+=p.shifts;r.reported+=p.rooms.length+p.pend.length;r.pending+=p.pend.length;
+    if(p.rooms.length){r.credit+=p.credit;r.money+=p.money;r.rates.add(p.rate)}
+    r.days[d]={rooms:[...p.rooms,...p.pend].sort(),credit:p.credit,money:p.money,share:p.share,open:p.open,pend:p.pend.length};
+  }
+  const rows=Object.values(map).sort((a,b)=>normDept(a.u.dept).localeCompare(normDept(b.u.dept))||a.u.name.localeCompare(b.u.name,'vi'));
+  for(const r of rows){r.rate1=r.rates.size>1?null:r.rates.size?[...r.rates][0]:(+r.u.rate||0);
+    r.det=Object.entries(r.days).map(([d,x])=>{const byN={};for(const n of Object.values(x.share||{}))if(n>1)byN[n]=(byN[n]||0)+1;
+    const sh=Object.entries(byN).map(([n,c])=>`${c} phòng làm chung ${n} người`).join(', ');
+    return `${dm(d)}: ${x.rooms.length} phòng${sh?`, trong đó ${sh} → tính ${fmtRoom(x.credit)}`:''}${x.open?' · đang trong ca':x.pend?` · ${x.pend} phòng CHỜ XÁC NHẬN`:''} — ${roomsText(x.rooms)}`})}
+  return {rows,from,to,range:dmy(from)+' – '+dmy(to),pending:rows.reduce((a,r)=>a+r.pending,0),reported:rows.reduce((a,r)=>a+r.reported,0),credit:rows.reduce((a,r)=>a+r.credit,0),money:rows.reduce((a,r)=>a+r.money,0)};
+}
+const fmtRoom=n=>Math.abs(n-Math.round(n))<0.005?String(Math.round(n)):n.toFixed(2).replace('.',',');
 /* Khung ca (chốt với Terracotta 27/11/2026): nhân viên tự chọn ca khi check in.
    Vào sớm / về trễ: chỉ tính trong khung ca. Vào trễ / về sớm: tính theo giờ thực tế.
    Quản lý sửa lại ca nếu chọn sai, tiền tự tính lại. Ca cũ chưa chọn khung tính theo giờ chốt cũ (Ca 1/Ca 2). */
@@ -439,7 +546,7 @@ function shiftInfo(s){
 }
 function effIn(s){const i=new Date(s.inAt),f=shiftInfo(s);return f.capOn&&f.start&&i<f.start?f.start:i}
 function effOut(s){if(!s.outAt)return null;const o=new Date(s.outAt),i=shiftInfo(s);return i.capOn&&o>i.cap?i.cap:o}
-const isCapped=s=>!!s.outAt&&(effOut(s).getTime()<new Date(s.outAt).getTime()||effIn(s).getTime()>new Date(s.inAt).getTime());
+const isCapped=s=>!s.kh&&!!s.outAt&&(effOut(s).getTime()<new Date(s.outAt).getTime()||effIn(s).getTime()>new Date(s.inAt).getTime());
 const clipTag=(s,cls='')=>isCapped(s)?` <span class="tag open" title="Vào ${hm(s.inAt)}, ra ${hm(s.outAt)}: chỉ tính trong khung ca">Tính ${hm(effIn(s))}–${hm(effOut(s))}</span>`:'';
 /* Số phút được tính công: tính theo phút đồng hồ (14:45 → 17:12 = 147 phút), áp giờ chốt ca, làm tròn xuống nếu có cài đặt */
 const toMin=d=>Math.floor(new Date(d).getTime()/60000);
@@ -451,7 +558,7 @@ function shiftMinutes(s){
 }
 const shiftHours=s=>shiftMinutes(s)/60;
 const fmtHM=m=>{m=Math.round(m||0);return Math.floor(m/60)+'h'+pad(m%60)};
-const shiftMoney=s=>Math.round(shiftMinutes(s)*(+s.rate||0)/60);
+const shiftMoney=s=>s.kh?0:Math.round(shiftMinutes(s)*(+s.rate||0)/60); // ca khoán không tính tiền giờ
 const inRange=(iso,from,to)=>{const d=ymd(iso);return d>=from&&d<=to};
 const byInDesc=(a,b)=>b.inAt.localeCompare(a.inAt);
 function avatar(u){if(u&&u.photo)return u.photo;const n=((u&&u.name)||'?').trim().split(/\s+/);const t=(n.length>1?n[n.length-1][0]+n[0][0]:n[0][0]).toUpperCase();
@@ -703,10 +810,10 @@ function shiftCard(s,reqs,canReport){
   const pend=reqs.find(r=>r.type==='shift'&&r.shiftId===s.id&&r.status==='pending');
   return `<div class="scard"><div class="row" style="flex-wrap:nowrap">
     <div class="sdate"><b>${dm(s.inAt)}</b><span>${['CN','T2','T3','T4','T5','T6','T7'][new Date(s.inAt).getDay()]}</span></div>
-    <div class="sp"><div class="b">${hm(s.inAt)} → ${s.outAt?hm(s.outAt):'…'} <span class="muted sm">· Ca ${shiftInfo(s).ca}</span></div>
-      <div class="sm">${s.outAt?`${fmtHM(shiftMinutes(s))} · <b>${money(shiftMoney(s))}đ</b>`:'<span class="tag open">Đang làm</span>'}
+    <div class="sp"><div class="b">${hm(s.inAt)} → ${s.outAt?hm(s.outAt):'…'} <span class="muted sm">· ${s.kh?'Khoán phòng':'Ca '+shiftInfo(s).ca}</span></div>
+      <div class="sm">${s.kh?`<b>${roomsOf(s).length} phòng</b>${s.khOk&&s.khCredit!=null&&Math.abs(s.khCredit-roomsOf(s).length)>0.005?` · tính <b>${fmtRoom(s.khCredit)} phòng</b> (làm chung)`:''}${s.outAt?(s.khOk?' <span class="tag ok">Đã xác nhận</span>':' <span class="tag warn">Chờ xác nhận</span>'):' <span class="tag open">Đang làm</span>'}${roomsOf(s).length?`<div class="muted sm">${esc(roomsText(roomsOf(s)))}</div>`:''}`:s.outAt?`${fmtHM(shiftMinutes(s))} · <b>${money(shiftMoney(s))}đ</b>`:'<span class="tag open">Đang làm</span>'}
       ${clipTag(s)}${s.editedAt?' <span class="tag edit">Quản lý đã sửa</span>':''}${pend?' <span class="tag open">Đang chờ duyệt sửa giờ</span>':''}</div></div>
-    ${canReport&&!pend?`<button class="btn ghost sm" data-act="reqShift" data-id="${s.id}">Báo sai giờ</button>`:''}</div></div>`;
+    ${canReport&&!pend&&!s.kh?`<button class="btn ghost sm" data-act="reqShift" data-id="${s.id}">Báo sai giờ</button>`:''}</div></div>`;
 }
 function staffHome(mine,reqs){
   const now=new Date(),open=mine.find(s=>!s.outAt);
@@ -716,14 +823,20 @@ function staffHome(mine,reqs){
   return `<div class="card hero">
       <div class="muted">${['Chủ nhật','Thứ hai','Thứ ba','Thứ tư','Thứ năm','Thứ sáu','Thứ bảy'][now.getDay()]}, ${dmy(now)}</div>
       <div class="clock" id="clock">${hms(now)}</div>
-      ${open?`<div class="status on">● Đang trong ca ${info.ca} · vào ${hm(open.inAt)}</div>
+      ${open&&open.kh?`<div class="status on">● Đang làm khoán phòng · vào ${hm(open.inAt)}</div>
+        <div class="muted sm" style="margin:-6px 0 12px">Đã báo <b>${roomsOf(open).length} phòng</b> · báo thêm bất cứ lúc nào, hoặc lúc check out</div>
+        <button class="btn bigbtn" data-act="srooms" style="margin-bottom:10px">🧹 Báo phòng đã dọn${roomsOf(open).length?' ('+roomsOf(open).length+')':''}</button>
+        <button class="btn orange bigbtn" data-act="checkout">📸 Chụp ảnh CHECK OUT</button>`
+      :open?`<div class="status on">● Đang trong ca ${info.ca} · vào ${hm(open.inAt)}</div>
         <div class="muted sm" style="margin:-6px 0 12px">Đã làm <b id="elapsed">${dur(now-new Date(open.inAt))}</b>${info.capOn?` · tính công ${info.start&&new Date(open.inAt)<info.start?'từ <b>'+hm(info.start)+'</b> ':''}tối đa đến <b>${hm(info.cap)}</b>`:''}</div>
         <button class="btn orange bigbtn" data-act="checkout">📸 Chụp ảnh CHECK OUT</button>`
       :`<div class="status off">Chưa vào ca</div><br><button class="btn green bigbtn" data-act="checkin">📸 Chụp ảnh CHECK IN</button>`}
       <div class="muted sm" style="margin-top:12px">${S.geoOn?'📍 Cần bật định vị và đang ở trong khu resort. ':''}Giờ vào/ra lấy đúng lúc chụp ảnh. Ảnh được lưu để quản lý đối chiếu khuôn mặt.</div>
     </div>
-    <div class="stats" style="grid-template-columns:1fr 1fr"><div class="stat"><div class="k">Hôm nay đã làm</div><div class="v">${fmtHM(tMin)}</div></div>
-      <div class="stat"><div class="k">Tiền công hôm nay</div><div class="v">${money(tMoney)}đ</div></div></div>
+    ${isKH(ME)?`<div class="stats" style="grid-template-columns:1fr 1fr"><div class="stat"><div class="k">Phòng đã báo hôm nay</div><div class="v">${mine.filter(s=>s.kh&&ymd(s.inAt)===today()).reduce((a,s)=>a+roomsOf(s).length,0)}</div></div>
+      <div class="stat"><div class="k">Đơn giá</div><div class="v">${money(ME.rate)}đ/phòng</div></div></div>`
+    :`<div class="stats" style="grid-template-columns:1fr 1fr"><div class="stat"><div class="k">Hôm nay đã làm</div><div class="v">${fmtHM(tMin)}</div></div>
+      <div class="stat"><div class="k">Tiền công hôm nay</div><div class="v">${money(tMoney)}đ</div></div></div>`}
     <div class="sectionT">Ca gần đây</div>
     ${mine.length?mine.slice(0,5).map(s=>shiftCard(s,reqs,true)).join(''):'<p class="muted">Chưa có ca làm nào. Bấm nút Check in khi bắt đầu ca.</p>'}
     ${mine.length>5?'<button class="btn ghost" style="width:100%" data-act="stab" data-tab="pay">Xem tất cả trong Lương của tôi</button>':''}`;
@@ -739,9 +852,13 @@ function staffPay(mine,reqs){
   const isCur=SMONTH===ymd(now).slice(0,7);
   return `<div class="monthbar"><button class="btn ghost sm" data-act="smonth" data-d="-1">‹</button><div class="b">Tháng ${mo}/${y}</div><button class="btn ghost sm" data-act="smonth" data-d="1" ${isCur?'disabled':''}>›</button></div>
     <div class="card paycard">
+      ${isKH(ME)?(()=>{const ks=list.filter(s=>s.kh),nR=ks.reduce((a,s)=>a+roomsOf(s).length,0),ok=ks.filter(s=>s.khOk),cR=ok.reduce((a,s)=>a+(s.khCredit!=null?s.khCredit:roomsOf(s).length),0),cM=ok.reduce((a,s)=>a+(s.khMoney!=null?s.khMoney:Math.round((s.khCredit!=null?s.khCredit:roomsOf(s).length)*(+s.rate||0))),0),pend=ks.filter(s=>!s.khOk).reduce((a,s)=>a+roomsOf(s).length,0);
+        return `<div class="muted sm">Tiền khoán tạm tính (phòng đã xác nhận)</div><div class="big">${money(Math.round(cM))}đ</div>
+      <div class="row" style="justify-content:space-around;margin-top:8px"><div><div class="muted sm">Phòng đã báo</div><b>${nR}</b></div><div><div class="muted sm">Phòng tính lương</div><b>${fmtRoom(cR)}</b></div><div><div class="muted sm">Đơn giá</div><b>${money(ME.rate)}đ</b></div></div>
+      <div class="muted sm" style="margin-top:8px">Phòng làm chung được chia đều cho người cùng dọn (2 người dọn 1 phòng thì mỗi người 0,5 phòng).${pend?` Còn ${pend} phòng chờ xác nhận.`:''} Kế toán chốt cuối tháng.</div>`})():`
       <div class="muted sm">Tổng tiền công tạm tính</div><div class="big">${money(tMoney)}đ</div>
       <div class="row" style="justify-content:space-around;margin-top:8px">
-        <div><div class="muted sm">Số ca</div><b>${done.length}</b></div><div><div class="muted sm">Tổng giờ</div><b>${fmtHM(tMin)}</b></div><div><div class="muted sm">Đơn giá</div><b>${money(ME.rate)}đ/h</b></div></div>
+        <div><div class="muted sm">Số ca</div><b>${done.length}</b></div><div><div class="muted sm">Tổng giờ</div><b>${fmtHM(tMin)}</b></div><div><div class="muted sm">Đơn giá</div><b>${money(ME.rate)}đ/h</b></div></div>`}
       <div class="muted sm" style="margin-top:10px">Chuyển khoản về: ${ME.stk?`<b>${esc(ME.stk)}</b> · ${esc(ME.bank||'')}`:'<span class="tag warn">Chưa có số tài khoản</span>'}</div>
     </div>
     <div class="sectionT">Chi tiết từng ca</div>
@@ -753,7 +870,7 @@ function staffMe(reqs){
   const pend=reqs.find(r=>r.type==='profile'&&r.status==='pending');
   return `<div class="card" style="text-align:center"><img class="avatar" style="width:96px;height:96px" src="${avatar(ME)}" alt=""><div class="b" style="font-size:18px;margin-top:8px">${esc(ME.name)}</div><div class="muted">Đăng nhập: ${fmtPhone(ME.phone||'')}</div></div>
     <div class="card" style="margin-top:12px;padding:6px 16px">
-      ${row('Bộ phận',esc(ME.dept))}${row('Loại',ME.type==='TT'?'Thực tập':'Thời vụ')}${row('Tiền công / giờ',money(ME.rate)+'đ')}
+      ${row('Bộ phận',esc(ME.dept))}${row('Loại',typeLabel(ME.type))}${row(isKH(ME)?'Tiền công / phòng':'Tiền công / giờ',money(ME.rate)+'đ')}
       ${row('Số điện thoại',ME.phone?fmtPhone(ME.phone):'')}${row('Số tài khoản',esc(ME.stk))}${row('Ngân hàng',esc(ME.bank))}
     </div>
     ${pend?`<div class="hint" style="margin-top:12px">Bạn có yêu cầu chỉnh sửa đang chờ quản lý duyệt. <button class="btn danger sm" data-act="reqCancel" data-id="${pend.id}">Huỷ yêu cầu</button></div>`
@@ -776,17 +893,25 @@ function pickShift(){
     const obs=new MutationObserver(()=>{if(!m.isConnected)done(null)});obs.observe($('#modal-root'),{childList:true});
   });
 }
+async function staffRooms(){
+  const open=(await DB.mine('shifts')).find(s=>!s.outAt&&s.kh);if(!open)return renderStaff();
+  const rooms=await pickRooms(roomsOf(open),{title:'Báo phòng đã dọn'});if(!rooms)return;
+  try{await fbDb.ref('shifts/'+open.id+'/rooms').set(rooms.length?rooms:null);toast('Đã lưu '+rooms.length+' phòng')}catch(x){alert('Chưa lưu được, kiểm tra mạng rồi thử lại.\n('+(x.code||x.message||x)+')');return}
+  renderStaff();
+}
 async function staffCheck(kind){
   const open=(await DB.mine('shifts')).find(s=>!s.outAt);
   if(kind==='in'&&open)return renderStaff();
   if(kind==='out'&&!open)return renderStaff();
-  let sk=null;if(kind==='in'){sk=await pickShift();if(!sk)return}
+  const kh=isKH(ME);let sk=null,rooms=null;
+  if(kind==='in'&&!kh){sk=await pickShift();if(!sk)return}
+  if(kind==='out'&&open.kh){rooms=await pickRooms(roomsOf(open),{title:'Báo phòng đã dọn trước khi check out',okText:'Tiếp tục chụp ảnh',confirmEmpty:'Bạn chưa chọn phòng nào. Vẫn check out?'});if(!rooms)return}
   const loc=await checkLocation();if(!loc.ok)return;
   const shot=await openCamera({title:kind==='in'?'Chụp ảnh CHECK IN':'Chụp ảnh CHECK OUT',label:kind==='in'?'CHECK IN':'CHECK OUT',name:ME.name});
   if(!shot)return;
   try{
-    if(kind==='in'){const s=await fbCheckIn(shot.img,loc.geo,sk);toast('Đã check in ca '+shiftLabel(sk)+' lúc '+hm(s.inAt)+'. Chúc làm việc vui vẻ!')}
-    else{const s=await fbCheckOut(open,shot.img,loc.geo);toast('Đã check out lúc '+hm(s.outAt)+' · '+fmtHM(shiftMinutes(s)))}
+    if(kind==='in'){const s=await fbCheckIn(shot.img,loc.geo,sk,kh);toast(kh?'Đã check in lúc '+hm(s.inAt)+'. Nhớ báo phòng đã dọn nhé!':'Đã check in ca '+shiftLabel(sk)+' lúc '+hm(s.inAt)+'. Chúc làm việc vui vẻ!')}
+    else{const s=await fbCheckOut(open,shot.img,loc.geo,rooms);toast('Đã check out lúc '+hm(s.outAt)+(open.kh?' · '+roomsOf(s).length+' phòng':' · '+fmtHM(shiftMinutes(s))))}
   }catch(x){alert('Chưa lưu được chấm công, kiểm tra mạng rồi chụp lại.\n('+(x.code||x.message||x)+')');return}
   STAB='home';renderStaff();
 }
@@ -915,16 +1040,17 @@ async function renderAdmin(){
       PERMS=pr}catch(e){}}
   else{try{PERMS={[ME.role]:(await val('perms/'+ME.role))||{}}}catch(e){PERMS={}}}
   const canReq=CAN.anyReq();
+  const nKh=CAN.khConfirm()?(await DB.all('shifts')).filter(s=>s.kh&&s.outAt&&!s.khOk).length:0;
   const nReq=canReq?(await DB.all('requests').then(async rs=>{const U=Object.fromEntries((await DB.all('users')).map(u=>[u.id,u]));return rs.filter(r=>r.status==='pending'&&CAN.decide(r)&&inScope(U[r.userId]))})).length:0;
-  const tabs=[CAN.viewAtt()&&['att','📋 Chấm công'],CAN.viewPay()&&['pay','💰 Bảng lương'],canReq&&['req','📝 Yêu cầu'+(nReq?` <span class="badge">${nReq}</span>`:'')],CAN.users()&&['users','👥 Nhân sự'],CAN.settings()&&['set','⚙️ Cài đặt']].filter(Boolean);
+  const tabs=[CAN.viewAtt()&&['att','📋 Chấm công'],CAN.khConfirm()&&['kh','🧹 Phòng khoán'+(nKh?` <span class="badge">${nKh}</span>`:'')],CAN.viewPay()&&['pay','💰 Bảng lương'],canReq&&['req','📝 Yêu cầu'+(nReq?` <span class="badge">${nReq}</span>`:'')],CAN.users()&&['users','👥 Nhân sự'],CAN.settings()&&['set','⚙️ Cài đặt']].filter(Boolean);
   if(!tabs.length){$('#app').innerHTML=header(ROLES[ME.role]||'Quản lý')+'<main class="wrap"><div class="card" style="margin-top:16px;text-align:center"><div class="b">Tài khoản chưa được phân quyền</div><p class="muted">Liên hệ Trưởng bộ phận Kế toán để được cấp quyền xem.</p></div></main>';return}
   if(!tabs.some(t=>t[0]===TAB))TAB=tabs[0][0];
-  const MN={att:['📋','Chấm công'],pay:['💰','Lương'],req:['📝','Yêu cầu'],users:['👥','Nhân sự'],set:['⚙️','Cài đặt']};
+  const MN={att:['📋','Chấm công'],pay:['💰','Lương'],req:['📝','Yêu cầu'],kh:['🧹','Phòng'],users:['👥','Nhân sự'],set:['⚙️','Cài đặt']};
   $('#app').innerHTML=header(ROLES[ME.role]||'Quản lý')+`<div class="tabbar"><nav class="tabs">${tabs.map(([k,l])=>`<button class="${TAB===k?'on':''}" data-act="tab" data-tab="${k}">${l}</button>`).join('')}</nav></div>
     <div class="wrap mob-only" style="padding-bottom:0;padding-top:8px"><div class="mrole">${esc(ROLES[ME.role]||'Quản lý')}</div></div>
     <main id="tabBody" class="wrap madmin"></main>
-    <nav class="bnav mnav">${tabs.map(([k])=>`<button class="${TAB===k?'on':''}" data-act="tab" data-tab="${k}"><span class="ic">${MN[k][0]}</span>${MN[k][1]}${k==='req'&&nReq?`<span class="badge">${nReq}</span>`:''}</button>`).join('')}</nav>`;
-  await ({att:tabAtt,pay:tabPay,req:tabReq,users:tabUsers,set:tabSet})[TAB]();
+    <nav class="bnav mnav">${tabs.map(([k])=>`<button class="${TAB===k?'on':''}" data-act="tab" data-tab="${k}"><span class="ic">${MN[k][0]}</span>${MN[k][1]}${k==='req'&&nReq?`<span class="badge">${nReq}</span>`:''}${k==='kh'&&nKh?`<span class="badge">${nKh}</span>`:''}</button>`).join('')}</nav>`;
+  await ({att:tabAtt,pay:tabPay,req:tabReq,kh:tabKh,users:tabUsers,set:tabSet})[TAB]();
 }
 async function loadAll(){let [users,shifts]=await Promise.all([DB.all('users'),DB.all('shifts')]);
   if(ownDept()){users=users.filter(inScope);const ok=new Set(users.map(u=>u.id));shifts=shifts.filter(s=>ok.has(s.userId))}
@@ -932,16 +1058,19 @@ async function loadAll(){let [users,shifts]=await Promise.all([DB.all('users'),D
 /* Bộ lọc Bộ phận + Nhân sự (gõ tên/SĐT để tìm, hoặc chọn trong danh sách gợi ý) */
 let FILT_USERS=[];
 const uLabel=u=>u.name+(u.phone?' · '+fmtPhone(u.phone):'');
-function staffFilterHTML(users,sel,dept,pfx){
+function staffFilterHTML(users,sel,dept,pfx,noKP){
   FILT_USERS=users.filter(u=>u.role==='staff').sort((a,b)=>a.name.localeCompare(b.name,'vi'));
-  const depts=[...DEPTS_TV,...new Set(FILT_USERS.map(u=>normDept(u.dept)).filter(d=>d&&!DEPTS_TV.includes(d)))];
+  const kp=noKP||!FILT_USERS.some(isKH)?[]:['Khoán phòng'];
+  // Tài khoản chỉ xem bộ phận mình (vd chị Thư - Buồng phòng): chỉ liệt kê bộ phận trong phạm vi + nhóm Khoán phòng nếu có
+  const depts=ownDept()?[normDept(ME.dept),...kp]:[...DEPTS_TV,...kp,...new Set(FILT_USERS.map(u=>normDept(u.dept)).filter(d=>d&&!DEPTS_TV.includes(d)))];
   const su=FILT_USERS.find(u=>u.id===sel);
-  return `${ownDept()?'':`<div style="min-width:150px"><label>Bộ phận</label><select id="${pfx}d" onchange="refreshUL('${pfx}')"><option value="">Tất cả bộ phận</option>${depts.map(d=>`<option ${d===dept?'selected':''}>${esc(d)}</option>`).join('')}</select></div>`}
+  return `${`<div style="min-width:150px"><label>Bộ phận</label><select id="${pfx}d" onchange="refreshUL('${pfx}')"><option value="">${ownDept()?'Tất cả ('+esc(normDept(ME.dept))+')':'Tất cả bộ phận'}</option>${depts.map(d=>`<option ${d===dept?'selected':''}>${esc(d)}</option>`).join('')}</select></div>`}
     <div style="min-width:220px;flex:1 1 220px;max-width:320px"><label>Nhân sự</label><input id="${pfx}u" list="${pfx}ul" autocomplete="off" placeholder="Gõ tên hoặc SĐT · để trống = tất cả" value="${su?esc(uLabel(su)):''}" onkeydown="if(event.key==='Enter'){event.preventDefault();this.closest('.filters').querySelector('[data-act$=Filter]').click()}" onfocus="this.select()"><datalist id="${pfx}ul">${ulOptions(dept)}</datalist></div>`;
 }
-const ulOptions=dept=>FILT_USERS.filter(u=>!dept||normDept(u.dept)===dept).map(u=>`<option value="${esc(uLabel(u))}"></option>`).join('');
+const deptMatch=(u,dept)=>!dept||(dept==='Khoán phòng'?isKH(u):normDept(u.dept)===dept);
+const ulOptions=dept=>FILT_USERS.filter(u=>deptMatch(u,dept)).map(u=>`<option value="${esc(uLabel(u))}"></option>`).join('');
 function refreshUL(pfx){const d=($('#'+pfx+'d')||{}).value||'';$('#'+pfx+'ul').innerHTML=ulOptions(d);
-  const t=$('#'+pfx+'u').value;if(t){const id=resolveUser(t,true);const u=FILT_USERS.find(x=>x.id===id);if(u&&d&&normDept(u.dept)!==d)$('#'+pfx+'u').value=''}}
+  const t=$('#'+pfx+'u').value;if(t){const id=resolveUser(t,true);const u=FILT_USERS.find(x=>x.id===id);if(u&&d&&!deptMatch(u,d))$('#'+pfx+'u').value=''}}
 function resolveUser(text,quiet){
   const t=String(text||'').trim();if(!t)return '';
   const low=t.toLowerCase(),dig=t.replace(/\D/g,'');
@@ -964,7 +1093,7 @@ function quickRange(k){
 
 /* ---- Tab Chấm công ---- */
 /* Lịch sử sửa ca: mỗi lần sửa lưu ai sửa, lúc nào, lý do, giá trị cũ → mới */
-const shSnap=s=>({inAt:s.inAt||null,outAt:s.outAt||null,sk:s.sk||null,ov:!!s.allowOver});
+const shSnap=s=>({inAt:s.inAt||null,outAt:s.outAt||null,sk:s.sk||null,ov:!!s.allowOver,rooms:s.kh?roomsOf(s).join(','):undefined});
 function logEdit(s,before,note){
   let h=Array.isArray(s.hist)?s.hist.slice():[];
   if(!h.length&&s.editedAt&&before)h.push({by:s.editedBy||'',at:s.editedAt,note:s.editNote||'',from:s.orig?{inAt:s.orig.inAt,outAt:s.orig.outAt,sk:s.orig.sk||null,ov:false}:null,to:before,legacy:true});
@@ -981,6 +1110,8 @@ function histHTML(s){
     if(!sameT(a.inAt,b.inAt))out.push(`Giờ vào: <s>${tm(a.inAt)}</s> → <b>${tm(b.inAt)}</b>`);
     if(!sameT(a.outAt,b.outAt))out.push(`Giờ ra: <s>${tm(a.outAt,a.inAt)}</s> → <b>${tm(b.outAt,b.inAt)}</b>`);
     if(!(e.legacy&&!a.sk)&&(a.sk||'')!==(b.sk||''))out.push(`Ca: <s>${a.sk?shiftLabel(a.sk):'chưa chọn'}</s> → <b>${b.sk?shiftLabel(b.sk):'chưa chọn'}</b>`);
+    if(a.rooms!==undefined&&b.rooms!==undefined&&a.rooms!==b.rooms){const A=new Set((a.rooms||'').split(',').filter(Boolean)),B=new Set((b.rooms||'').split(',').filter(Boolean));
+      const add=[...B].filter(x=>!A.has(x)),del=[...A].filter(x=>!B.has(x));out.push(`Phòng: <s>${A.size}</s> → <b>${B.size}</b>${add.length?' · thêm '+add.join(', '):''}${del.length?' · bỏ <s>'+del.join(', ')+'</s>':''}`)}
     if(!!a.ov!==!!b.ov)out.push(b.ov?'<b>Bật</b> tính theo giờ thực tế':'<b>Tắt</b> tính theo giờ thực tế');
     return out.join(' · ')||'Không đổi giờ, ca'};
   return `<div class="hist"><div class="b sm">Lịch sử sửa (${h.length} lần)</div>${h.map((e,i)=>({e,i})).reverse().map(({e,i})=>`<div class="hrow"><div class="sm"><span class="tag edit">Lần ${i+1}</span> <b>${esc(e.by||'')}</b> <span class="muted">${e.at?dmy(e.at)+' '+hm(e.at):''}</span></div>
@@ -989,6 +1120,7 @@ function histHTML(s){
 }
 /* Ca chưa chọn khung (chấm trước 27/11): quản lý chọn ca ngay trên bảng */
 function skCell(s){
+  if(s.kh)return `Khoán · <b>${roomsOf(s).length} phòng</b>`;
   if(s.sk||!CAN.editShift())return 'Ca '+shiftInfo(s).ca+(s.sk?'':' <span class="tag warn">Chưa chọn ca</span>');
   const sug=suggestShift(new Date(s.inAt));
   return `<select class="sksel" onchange="setShiftSk('${s.id}',this.value)"><option value="">Chọn ca…</option>${SHIFT_LIST.map(([k])=>`<option value="${k}">${shiftLabel(k)}${k===sug?' (gần giờ vào)':''}</option>`).join('')}</select>`;
@@ -1003,10 +1135,10 @@ async function setShiftSk(id,k){
 async function tabAtt(){
   const {users,shifts,U}=await loadAll();
   const open=shifts.filter(s=>!s.outAt).sort(byInDesc);
-  const noSk=shifts.filter(s=>!s.sk&&s.outAt);
-  const list=(F.noSk?noSk:shifts.filter(s=>inRange(s.inAt,F.from,F.to))).filter(s=>(!F.user||s.userId===F.user)&&(!F.dept||normDept((U[s.userId]||{}).dept)===F.dept)).sort(byInDesc);
+  const noSk=shifts.filter(s=>!s.sk&&!s.kh&&s.outAt);
+  const list=(F.noSk?noSk:shifts.filter(s=>inRange(s.inAt,F.from,F.to))).filter(s=>(!F.user||s.userId===F.user)&&(!F.dept||(F.dept==='Khoán phòng'?!!s.kh:!s.kh&&normDept((U[s.userId]||{}).dept)===F.dept))).sort(byInDesc);
   const done=list.filter(s=>s.outAt);
-  const tH=done.reduce((a,s)=>a+shiftHours(s),0),tM=done.reduce((a,s)=>a+shiftMoney(s),0);
+  const tH=done.filter(s=>!s.kh).reduce((a,s)=>a+shiftHours(s),0),tM=done.reduce((a,s)=>a+shiftMoney(s),0);
   const nowMs=Date.now(),maxMs=(+S.maxShiftHours||14)*3600000;
   const hasDemo=users.some(u=>u.demo)&&isTop(),noStaff=!users.some(u=>u.role==='staff')&&isTop(),pv=CAN.viewPay();
   $('#tabBody').innerHTML=`
@@ -1017,8 +1149,8 @@ async function tabAtt(){
     ${noSk.length&&CAN.editShift()?`<div class="hint row" style="margin-top:14px"><span>🕒 Có <b>${noSk.length} ca</b> chấm trước khi có chọn ca, đang tính theo giờ chốt cũ. Chọn lại ca cho từng ca để tính lương theo khung ca.</span><div class="sp"></div>
       ${F.noSk?'<button class="btn ghost sm" data-act="noSk" data-v="0">Bỏ lọc</button>':'<button class="btn sm" data-act="noSk" data-v="1">Xem các ca chưa chọn ca</button>'}</div>`:''}
     <div class="sectionT">Đang trong ca (${open.length})</div>
-    ${(()=>{const by={};for(const s of open){const d=normDept((U[s.userId]||{}).dept)||'Khác';(by[d]=by[d]||[]).push(s)}
-      const ds=ownDept()?[normDept(ME.dept)]:[...DEPTS_TV,...Object.keys(by).filter(d=>!DEPTS_TV.includes(d))];
+    ${(()=>{const by={};for(const s of open){const d=s.kh?'Khoán phòng':normDept((U[s.userId]||{}).dept)||'Khác';(by[d]=by[d]||[]).push(s)}
+      const ds=ownDept()?[normDept(ME.dept),...(by['Khoán phòng']?['Khoán phòng']:[])]:[...DEPTS_TV,'Khoán phòng',...Object.keys(by).filter(d=>!DEPTS_TV.includes(d)&&d!=='Khoán phòng')];
       const chip=s=>{const u=U[s.userId]||{};const late=nowMs-new Date(s.inAt)>maxMs;
         return `<div class="chip" data-act="viewShift" data-id="${s.id}"><img src="${PH['s:'+s.id+':in']||avatar(u)}" data-ph="${s.pin?s.id+'|in':''}" alt=""><span><b>${esc(u.name)}</b> <span class="muted sm">vào ${hm(s.inAt)} ${dm(s.inAt)}</span> ${late?'<span class="tag warn">Quên check-out?</span>':''}</span></div>`};
       return `<div class="odepts">${ds.map(d=>{const L=by[d]||[],nl=L.filter(s=>nowMs-new Date(s.inAt)>maxMs).length;
@@ -1040,7 +1172,7 @@ async function tabAtt(){
       return `<div class="mcard"><div class="mh"><img class="avatar" src="${avatar(u)}" alt=""><div><b>${esc(u.name)}</b><div class="muted sm">${esc(u.dept||'')}</div></div><div class="sp"></div><div style="text-align:right"><b>${dmy(s.inAt)}</b><div class="muted sm">${skCell(s)}</div></div></div>
         <div class="mio"><div>${s.pin?thumbImg(s,'in'):''}<div class="k">Vào</div><div class="t">${hm(s.inAt)}</div>${s.manual?'':geoTag(s.inGeo)}</div>
           <div>${s.outAt&&s.pout?thumbImg(s,'out'):''}<div class="k">Ra</div>${s.outAt?`<div class="t">${hm(s.outAt)}${ymd(s.outAt)!==ymd(s.inAt)?' <span class="muted sm">'+dm(s.outAt)+'</span>':''}</div>${s.pout?geoTag(s.outGeo):''}`:`<span class="tag ${late?'warn':'open'}">${late?'Quên check-out?':'Đang làm'}</span>`}</div></div>
-        <div class="mf"><span>⏱ <b>${s.outAt?fmtHM(shiftMinutes(s)):'–'}</b></span>${pv?`<span>💵 <b>${s.outAt?money(shiftMoney(s))+'đ':'–'}</b></span>`:''}
+        <div class="mf">${s.kh?`<span>🧹 <b>${roomsOf(s).length} phòng</b>${s.outAt?(s.khOk?' <span class="tag ok">Đã xác nhận</span>':' <span class="tag warn">Chờ xác nhận</span>'):''}</span>`:`<span>⏱ <b>${s.outAt?fmtHM(shiftMinutes(s)):'–'}</b></span>`}${pv&&!s.kh?`<span>💵 <b>${s.outAt?money(shiftMoney(s))+'đ':'–'}</b></span>`:''}
           ${clipTag(s)}${s.allowOver&&s.outAt?'<span class="tag ok">Duyệt quá giờ</span>':''}${s.editedAt?'<span class="tag edit">Đã sửa</span>':''}${s.manual?'<span class="tag edit">Thủ công</span>':''}
           <div class="sp"></div><button class="btn ghost sm" data-act="viewShift" data-id="${s.id}">Xem</button>${CAN.editShift()?`<button class="btn ghost sm" data-act="editShift" data-id="${s.id}">Sửa</button><button class="btn danger sm" data-act="delShift" data-id="${s.id}">Xoá</button>`:''}</div></div>`}).join('')
       :'<p class="muted" style="text-align:center">Không có dữ liệu trong khoảng này.</p>'}</div>
@@ -1053,7 +1185,7 @@ async function tabAtt(){
         :`<span class="tag ${late?'warn':'open'}">${late?'Quên check-out?':'Đang làm'}</span>`}
         ${clipTag(s)}${s.allowOver&&s.outAt?' <span class="tag ok">Duyệt quá giờ</span>':''}
         ${s.editedAt?` <span class="tag edit" title="${esc('Sửa bởi '+s.editedBy+' lúc '+dmy(s.editedAt)+' '+hm(s.editedAt)+': '+(s.editNote||''))}">Đã sửa</span>`:''}${s.manual?' <span class="tag edit">Thủ công</span>':''}${s.outAt&&s.pout?'<div>'+geoTag(s.outGeo)+'</div>':''}</td>
-      <td class="r">${s.outAt?fmtHM(shiftMinutes(s)):'–'}</td>${pv?`<td class="r">${s.outAt?money(shiftMoney(s)):'–'}</td>`:''}
+      <td class="r">${s.kh?'<span class="muted sm">khoán</span>':s.outAt?fmtHM(shiftMinutes(s)):'–'}</td>${pv?`<td class="r">${s.kh?'<span class="muted sm">theo phòng</span>':s.outAt?money(shiftMoney(s)):'–'}</td>`:''}
       <td style="white-space:nowrap"><button class="btn ghost sm" data-act="viewShift" data-id="${s.id}">Xem</button> ${CAN.editShift()?`<button class="btn ghost sm" data-act="editShift" data-id="${s.id}">Sửa</button> <button class="btn danger sm" data-act="delShift" data-id="${s.id}">Xoá</button>`:''}</td></tr>`}).join('')
       :`<tr><td colspan="${pv?7:6}" class="muted" style="text-align:center;padding:20px">Không có dữ liệu trong khoảng này.</td></tr>`}
     </tbody></table></div>`;
@@ -1064,11 +1196,70 @@ async function viewShift(id){
   const ph=await DB.shiftPhotos(id).catch(()=>({}));s.inPhoto=ph.in;s.outPhoto=ph.out;
   const fig=(src,cap)=>`<figure>${src?`<img src="${src}" alt="">`:'<div class="none">Không có ảnh</div>'}<figcaption>${cap}</figcaption></figure>`;
   modal(`<div class="row"><h3 style="margin:0">${esc(u.name)} · ${dmy(s.inAt)}</h3><div class="sp"></div><button class="btn ghost sm" data-x="close">Đóng</button></div>
-    <p class="muted sm">${esc(u.dept||'')} · Ca ${shiftInfo(s).ca}${s.sk?'':' <span class="tag warn">Chưa chọn ca</span>'} · Số giờ: <b>${s.outAt?fmtHM(shiftMinutes(s)):'đang làm'}</b>${clipTag(s)}${CAN.viewPay()?` · Tiền: <b>${s.outAt?money(shiftMoney(s))+'đ':'–'}</b>`:''}</p>
+    ${s.kh?`<p class="muted sm">${esc(u.dept||'')} · Khoán phòng (tính theo số phòng, không tính giờ)${s.outAt?'':' · đang làm'}${s.khOk?` · <span class="tag ok">Đã xác nhận</span> ${esc(s.khOk.by||'')} ${hm(s.khOk.at)} ${dm(s.khOk.at)}`:s.outAt?' · <span class="tag warn">Chờ xác nhận</span>':''}</p>
+    <div class="rbox"><b>${roomsOf(s).length} phòng đã báo</b>${roomsOf(s).length?Object.entries(roomsByKhu(roomsOf(s))).map(([k,rs])=>`<div class="sm"><span class="muted">Khu ${k}:</span> ${rs.join(', ')}</div>`).join(''):'<div class="muted sm">Chưa báo phòng nào.</div>'}</div>`
+    :`<p class="muted sm">${esc(u.dept||'')} · Ca ${shiftInfo(s).ca}${s.sk?'':' <span class="tag warn">Chưa chọn ca</span>'} · Số giờ: <b>${s.outAt?fmtHM(shiftMinutes(s)):'đang làm'}</b>${clipTag(s)}${CAN.viewPay()?` · Tiền: <b>${s.outAt?money(shiftMoney(s))+'đ':'–'}</b>`:''}</p>`}
     <div class="cmp">${fig(u.photo,'<b>Ảnh gốc hồ sơ</b>')}${fig(s.inPhoto,'<b>Check in</b> '+hms(s.inAt))}${fig(s.outPhoto,s.outAt?'<b>Check out</b> '+hms(s.outAt)+' '+dm(s.outAt):'Chưa check out')}</div>
     ${s.manual?'':`<p class="sm">${geoTag(s.inGeo,'Vào')} ${s.outAt&&s.pout?geoTag(s.outGeo,'Ra'):''} <span class="muted">(bấm để mở bản đồ)</span></p>`}
     ${histHTML(s)}
-    ${CAN.editShift()?`<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn ghost" data-x="close" data-act="editShift" data-id="${s.id}">Sửa giờ</button></div>`:''}`,{wide:true});
+    ${CAN.editShift()?`<div class="row" style="justify-content:flex-end;margin-top:10px">${s.kh?`<button class="btn ghost" data-x="close" onclick="editRooms('${s.id}')">Sửa phòng</button>`:''}<button class="btn ghost" data-x="close" data-act="editShift" data-id="${s.id}">Sửa giờ</button></div>`:''}`,{wide:true});
+}
+/* ---- Tab Phòng khoán: người được giao (vd chị Thư) xác nhận phòng nhân sự khoán đã báo theo từng ngày ---- */
+let KHDAY=null;
+async function tabKh(){
+  const [all,users]=await Promise.all([DB.all('shifts'),DB.all('users')]);const U=Object.fromEntries(users.map(u=>[u.id,u]));
+  const ks=all.filter(s=>s.kh);
+  const pend=ks.filter(s=>s.outAt&&!s.khOk);
+  const pDays=[...new Set(pend.map(s=>ymd(s.inAt)))].sort();
+  if(!KHDAY)KHDAY=pDays[0]||today();
+  const day=ks.filter(s=>ymd(s.inAt)===KHDAY).sort((a,b)=>(U[a.userId]||{name:''}).name.localeCompare((U[b.userId]||{name:''}).name,'vi'));
+  const cntS={};for(const s of day)if(U[s.userId])for(const r of roomsOf(s))(cntS[r]=cntS[r]||new Set()).add(s.userId);const cnt=Object.fromEntries(Object.entries(cntS).map(([r,x])=>[r,x.size]));
+  const shared=Object.keys(cnt).filter(r=>cnt[r]>1).sort();
+  const canOk=day.filter(s=>s.outAt&&!s.khOk);
+  const real=s=>s.khOk&&s.khCredit!=null?s.khCredit:roomsOf(s).reduce((a,r)=>a+1/(cnt[r]||1),0); // ca đã xác nhận: đúng số tính lương; ca chờ: tạm tính
+  const rtxt=s=>Object.entries(roomsByKhu(roomsOf(s))).map(([k,rs])=>`<div><span class="muted">Khu ${k}:</span> ${rs.map(r=>cnt[r]>1?`<b class="rsh" title="${cnt[r]} người cùng báo, mỗi người tính 1/${cnt[r]} phòng">${r} (/${cnt[r]})</b>`:r).join(', ')}</div>`).join('')||'<span class="muted">Chưa báo phòng</span>';
+  const st=s=>!s.outAt?'<span class="tag open">Đang làm</span>':s.khOk?`<span class="tag ok">Đã xác nhận</span><div class="muted sm">${esc(s.khOk.by||'')} · ${hm(s.khOk.at)} ${dm(s.khOk.at)}</div>`:'<span class="tag warn">Chờ xác nhận</span>';
+  const act=s=>`<button class="btn ghost sm" onclick="editRooms('${s.id}')">Sửa phòng</button>${s.outAt&&!s.khOk?`<button class="btn sm green" onclick="khConfirm(['${s.id}'])">Xác nhận</button>`:''}${s.khOk?`<button class="btn ghost sm" onclick="khConfirm(['${s.id}'],true)">Bỏ xác nhận</button>`:''}`;
+  $('#tabBody').innerHTML=`
+    <div class="sectionT">Xác nhận phòng khoán theo ngày</div>
+    ${pDays.length?`<div class="hint">🧹 Còn <b>${pend.length} ca</b> chờ xác nhận ở ${pDays.length} ngày: ${pDays.map(d=>`<button class="btn sm ${d===KHDAY?'':'ghost'}" onclick="KHDAY='${d}';tabKh()">${dm(d)} (${pend.filter(s=>ymd(s.inAt)===d).length})</button>`).join(' ')}</div>`:'<div class="hint">✅ Không còn ca nào chờ xác nhận.</div>'}
+    <div class="filters" style="margin-top:10px"><div><label>Ngày</label><input type="date" value="${KHDAY}" onchange="KHDAY=this.value||today();tabKh()"></div>
+      <div class="sp"></div>${canOk.length?`<button class="btn green" onclick="khConfirm(${esc(JSON.stringify(canOk.map(s=>s.id)))})">✓ Xác nhận tất cả ${canOk.length} ca ngày ${dm(KHDAY)}</button>`:''}</div>
+    <div class="stats"><div class="stat"><div class="k">Số người</div><div class="v">${new Set(day.map(s=>s.userId)).size}</div></div>
+      <div class="stat click" onclick="showDayRooms('${KHDAY}')" title="Bấm để xem danh sách phòng"><div class="k">Phòng đã dọn (bấm để xem)</div><div class="v">${Object.keys(cnt).length}</div></div>
+      <div class="stat"><div class="k">Phòng nhiều người cùng báo</div><div class="v">${shared.length}</div></div></div>
+    ${shared.length?`<p class="sm">Có <b>${shared.length} phòng</b> nhiều người cùng báo (đánh dấu <b class="rsh">(/2)</b>, <b class="rsh">(/3)</b>… trong bảng): làm chung thì tiền chia đều. Nếu không phải làm chung thì bấm Sửa phòng để bỏ ở người không dọn.</p>`:''}
+    <div class="mlist mob-only">${day.map(s=>{const u=U[s.userId]||{name:'Nhân sự đã xoá'};return `<div class="mcard"><div class="mh"><img class="avatar" src="${avatar(u)}" alt=""><div><b>${esc(u.name)}</b><div class="muted sm">${hm(s.inAt)} → ${s.outAt?hm(s.outAt):'…'} · ${roomsOf(s).length} phòng · thực tính <b class="rsh">${fmtRoom(real(s))}</b></div></div><div class="sp"></div><div style="text-align:right">${st(s)}</div></div>
+      <div class="sm" style="margin-top:8px">${rtxt(s)}</div><div class="mf"><div class="sp"></div>${act(s)}</div></div>`}).join('')||'<p class="muted" style="text-align:center">Ngày này không có ca khoán.</p>'}</div>
+    <div class="scroll desk-only"><table class="tbl"><thead><tr><th>Họ tên</th><th>Vào – ra</th><th class="r">Số phòng</th><th class="r">Số phòng thực tính</th><th>Phòng đã báo</th><th>Trạng thái</th><th></th></tr></thead><tbody>
+      ${day.map(s=>{const u=U[s.userId]||{name:'Nhân sự đã xoá'};return `<tr><td><div class="row" style="flex-wrap:nowrap"><img class="avatar" src="${avatar(u)}" alt=""><b>${esc(u.name)}</b></div></td><td class="nw">${hm(s.inAt)} → ${s.outAt?hm(s.outAt):'…'}</td><td class="r">${roomsOf(s).length}</td><td class="r"><b class="${Math.abs(real(s)-roomsOf(s).length)>0.005?'rsh':''}">${fmtRoom(real(s))}</b></td><td class="sm" style="min-width:300px">${rtxt(s)}</td><td>${st(s)}</td><td class="nw">${act(s)}</td></tr>`}).join('')||'<tr><td colspan="7" class="muted" style="text-align:center;padding:16px">Ngày này không có ca khoán.</td></tr>'}
+    </tbody></table></div>
+    <p class="muted sm">Số phòng thực tính: phòng nhiều người cùng dọn thì chia đều (2 người 0,5 · 3 người 0,33 · 4 người 0,25). Chỉ phòng đã xác nhận mới được tính vào lương khoán; ca chưa xác nhận đang là số tạm tính. Một người báo cùng phòng ở 2 ca trong ngày chỉ tính 1 lần. Ai được xác nhận phòng khoán: chỉnh ở Nhân sự → Nội bộ → Phân quyền (dòng Phòng khoán). Ca đang làm (chưa check out) xác nhận sau khi nhân viên check out. Mỗi lần sửa phòng đều được ghi lịch sử.</p>`;
+}
+/* Tính lại số phòng sau khi chia cho mọi ca khoán trong ngày, lưu vào ca để nhân viên xem được (nhân viên không đọc được ca người khác) */
+async function recalcKhDay(day){
+  const [all,users]=await Promise.all([DB.all('shifts'),DB.all('users')]);const U=Object.fromEntries(users.map(u=>[u.id,u]));
+  const ks=all.filter(s=>s.kh&&ymd(s.inAt)===day).sort((a,b)=>a.inAt.localeCompare(b.inAt));
+  const X=khCalc(ks,U,day,day)[day]||{P:{}},seen={},cum={};
+  for(const s of ks){const p=X.P[s.userId];let c=null,m=null;
+    if(s.khOk&&p){const S=seen[s.userId]=seen[s.userId]||new Set();c=0;for(const r of roomsOf(s))if(!S.has(r)){S.add(r);c+=1/p.share[r]}
+      const prev=cum[s.userId]||0,now=prev+c;cum[s.userId]=now;m=Math.round(now*p.rate)-Math.round(prev*p.rate)} // cộng các ca trong ngày = đúng tiền ngày
+    if(s.khCredit!==c||s.khMoney!==m){if(c==null){delete s.khCredit;delete s.khMoney}else{s.khCredit=c;s.khMoney=m}await DB.put('shifts',s)}}
+}
+async function khConfirm(ids,undo){
+  if(!CAN.khConfirm())return;
+  if(undo&&!confirm('Bỏ xác nhận ca này? Phòng của ca sẽ không được tính lương cho tới khi xác nhận lại.'))return;
+  const at=new Date().toISOString();let n=0;
+  try{for(const id of ids){const s=await DB.get('shifts',id);if(!s||!s.kh||(!undo&&!s.outAt))continue;if(undo)delete s.khOk;else s.khOk={by:ME.name,at};await DB.put('shifts',s);n++}
+    const days=new Set();for(const id of ids){const s=await DB.get('shifts',id);if(s)days.add(ymd(s.inAt))}for(const d of days)await recalcKhDay(d);
+    toast(undo?'Đã bỏ xác nhận':'Đã xác nhận '+n+' ca');renderAdmin()}catch(x){alert('Chưa lưu được: '+(x.message||x))}
+}
+async function editRooms(id){
+  if(!CAN.editShift()&&!CAN.khConfirm())return;const s=await DB.get('shifts',id);if(!s)return;
+  const rooms=await pickRooms(roomsOf(s),{title:'Sửa phòng đã dọn',hint:'Quản lý sửa lại danh sách phòng. Mỗi lần sửa được ghi vào lịch sử.'});if(!rooms)return;
+  const note=prompt('Lý do sửa phòng:','');if(note===null)return;
+  const before=shSnap(s);s.rooms=rooms;logEdit(s,before,note||'Sửa danh sách phòng');
+  try{await DB.put('shifts',s);await recalcKhDay(ymd(s.inAt));toast('Đã lưu '+rooms.length+' phòng');renderAdmin()}catch(x){alert('Chưa lưu được: '+(x.message||x))}
 }
 async function editShift(id){
   if(id?!CAN.editShift():!CAN.addShift())return alert('Bạn chưa được phân quyền điều chỉnh giờ công. Liên hệ Trưởng bộ phận Kế toán.');
@@ -1077,7 +1268,7 @@ async function editShift(id){
   const staff=users.filter(u=>u.role==='staff'&&u.active);
   const m=modal(`<h3>${s?'Sửa giờ ca làm':'Thêm ca thủ công'}</h3>
     ${s?`<p class="b">${esc((U[s.userId]||{}).name)}</p>`:`<label>Nhân sự</label><select id="eu">${staff.map(u=>`<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select>`}
-    <label>Ca làm</label><select id="esk">${s&&!s.sk?'<option value="">Chưa chọn ca (tính theo giờ chốt cũ)</option>':''}${SHIFT_LIST.map(([k,a,b])=>`<option value="${k}" ${(s?s.sk===k:k==='8-16')?'selected':''}>Ca ${shiftLabel(k)} (${a} – ${b})</option>`).join('')}</select>
+    ${s&&s.kh?'<p class="sm">Ca khoán phòng: không tính theo giờ. Sửa phòng ở màn xem ca.</p>':`<label>Ca làm</label><select id="esk">${s&&!s.sk?'<option value="">Chưa chọn ca (tính theo giờ chốt cũ)</option>':''}${SHIFT_LIST.map(([k,a,b])=>`<option value="${k}" ${(s?s.sk===k:k==='8-16')?'selected':''}>Ca ${shiftLabel(k)} (${a} – ${b})</option>`).join('')}</select>`}
     <div class="grid2"><div><label>Giờ vào</label><input type="datetime-local" id="ei" value="${s?toInput(s.inAt):today()+'T08:00'}"></div>
     <div><label>Giờ ra (để trống nếu đang làm)</label><input type="datetime-local" id="eo" value="${s&&s.outAt?toInput(s.outAt):''}"></div></div>
     <label>Lý do điều chỉnh (bắt buộc, được lưu lại)</label><input id="en" placeholder="VD: Quên check-out, quản lý xác nhận ra lúc 22:00">
@@ -1094,7 +1285,8 @@ async function editShift(id){
       rec={id:uid(),userId:u.id,inPhoto:null,outPhoto:null,rate:+u.rate||+S.defaultRate,manual:true,createdAt:new Date().toISOString()}}
     else if(!rec.orig)rec.orig={inAt:rec.inAt,outAt:rec.outAt,sk:rec.sk||null};
     const before=s?shSnap(s):null;
-    const nsk=$('#esk',m).value;if(nsk)rec.sk=nsk;else delete rec.sk;
+    const nsk=($('#esk',m)||{}).value;if(nsk)rec.sk=nsk;else delete rec.sk;
+    if(!s&&isKH(U[rec.userId])){rec.kh=true;delete rec.sk}if(rec.kh)delete rec.sk;
     const keep=(old,val)=>old&&val&&toInput(old)===val?old:(val?new Date(val).toISOString():null);
     rec.inAt=keep(s&&s.inAt,vi);rec.outAt=keep(s&&s.outAt,vo);rec.allowOver=$('#eover',m).checked;
     logEdit(rec,before,note);
@@ -1112,7 +1304,7 @@ async function delShift(id){
 async function computePayroll(from,to,userId,dept){
   const {shifts,U}=await loadAll();
   const map={};
-  shifts.filter(s=>s.outAt&&inRange(s.inAt,from,to)&&(!userId||s.userId===userId)&&(!dept||normDept((U[s.userId]||{}).dept)===dept)).sort((a,b)=>a.inAt.localeCompare(b.inAt)).forEach(s=>{
+  shifts.filter(s=>s.outAt&&!s.kh&&inRange(s.inAt,from,to)&&(!userId||s.userId===userId)&&(!dept||normDept((U[s.userId]||{}).dept)===dept)).sort((a,b)=>a.inAt.localeCompare(b.inAt)).forEach(s=>{
     const u=U[s.userId];if(!u)return;
     const r=map[u.id]=map[u.id]||{u,hours:0,money:0,rates:new Set(),det:[]};
     const h=shiftHours(s);r.hours+=h;r.money+=shiftMoney(s);r.rates.add(+s.rate||0);
@@ -1141,18 +1333,185 @@ function payrollHTML(d){
   </div>`;
 }
 let LASTPAY=null;
+let PSUB='gio';
+const mStart=()=>{const n=new Date();return ymd(new Date(n.getFullYear(),n.getMonth(),1))};
+let K={from:mStart(),to:today(),user:'',dept:''};let LASTKH=null;
+const paySub=()=>`<div class="usub" style="margin-top:14px">${[['gio','Theo giờ (thời vụ, thực tập)'],['khoan','Khoán phòng']].map(([k,l])=>`<button class="btn sm ${PSUB===k?'':'ghost'}" data-act="psub" data-k="${k}">${l}</button>`).join('')}</div>`;
+async function tabKhoan(){
+  const {users,shifts,U}=await loadAll();
+  LASTKH=computeKhoan(shifts,U,K.from,K.to,K.user,K.dept);const d=LASTKH;LASTHK=khDays(shifts,U,K.from,K.to,K.user,K.dept);
+  const kUsers=users.filter(u=>isKH(u));
+  $('#tabBody').innerHTML=`${paySub()}
+    <div class="sectionT">Lương khoán phòng theo khoảng ngày</div>
+    <div class="row" style="gap:6px;flex-wrap:wrap">${[['month','Tháng này'],['lmonth','Tháng trước']].map(([k,l])=>`<button class="btn ghost sm" data-act="kquick" data-k="${k}">${l}</button>`).join('')}</div>
+    <div class="filters" style="margin-top:10px">
+      <div><label>Từ ngày</label><input type="date" id="kf" value="${K.from}"></div>
+      <div><label>Đến ngày</label><input type="date" id="kt" value="${K.to}"></div>
+      ${staffFilterHTML(kUsers,K.user,K.dept,'k',true)}
+      <button class="btn" data-act="khFilter">Tính</button><div class="sp"></div>
+      <button class="btn ghost" data-act="khPrint">🖨️ In</button><button class="btn ghost" data-act="khPdf">📄 Tải PDF</button>
+      <button class="btn green" data-act="khXlsx">⬇️ Xuất Excel</button>
+    </div>
+    <div class="stats s4"><div class="stat"><div class="k">Số người</div><div class="v">${d.rows.length}</div></div>
+      <div class="stat"><div class="k">Số ngày tính lương</div><div class="v">${LASTHK.filter(D=>D.groups.length).length}</div></div>
+      <div class="stat"><div class="k">Phòng tính lương (đã xác nhận)</div><div class="v">${fmtRoom(d.credit)}</div></div>
+      <div class="stat"><div class="k">Tổng tiền khoán</div><div class="v">${money(d.money)}đ</div></div></div>
+    ${d.pending?`<div class="hint">⏳ Còn <b>${d.pending} phòng</b> chưa được xác nhận nên chưa tính tiền. ${CAN.khConfirm()?'Vào tab <b>Phòng khoán</b> để xác nhận.':'Chờ người xác nhận phòng khoán duyệt.'}</div>`:''}
+    ${kUsers.length?'':'<div class="hint">Chưa có nhân sự khoán. Vào tab Nhân sự → Sửa (hoặc Thêm nhân sự) → ô Loại chọn <b>KH – Khoán phòng</b>, nhập tiền công / phòng.</div>'}
+    <div class="usub" style="margin:4px 0 12px">${[['ngay',`Bảng HK (tổng hợp + ${LASTHK.filter(D=>D.groups.length).length} ngày)`],['tong','Tổng theo người']].map(([k,l])=>`<button class="btn sm ${KVIEW===k?'':'ghost'}" onclick="KVIEW='${k}';tabKhoan()">${l}</button>`).join('')}</div>
+    ${KVIEW==='ngay'?`<p class="muted sm" style="margin:0 0 8px">Giống bản in: trang 1 là bảng tổng hợp, sau đó mỗi ngày có phòng đã xác nhận là một bảng.</p>
+      ${LASTHK.filter(D=>!D.groups.length).map(D=>`<div class="hkpend" style="margin:0 0 8px">⏳ Ngày ${dmy(D.day)}: ${D.pend.n} phòng (khu ${D.pend.khus.join(', ')}) của ${D.pend.people} người chưa được xác nhận nên chưa có bảng.</div>`).join('')}
+      <div class="sheetwrap show" style="overflow:auto">${LASTHK.some(D=>D.groups.length)?[hkMonthHTML(LASTKH),...LASTHK.filter(D=>D.groups.length).map(hkDayHTML)].join('<div style="height:28px;border-top:2px dashed #e5d6c9;margin-top:28px"></div>'):'<p class="muted">Chưa có ngày nào có phòng đã xác nhận.</p>'}</div>`:`
+    <div class="mlist mob-only">${d.rows.map((r,i)=>`<div class="mcard"><div class="mh"><img class="avatar" src="${avatar(r.u)}" alt=""><div><b>${i+1}. ${esc(r.u.name)}</b><div class="muted sm">${esc(r.u.dept||'')} · ${r.shifts} ca</div></div><div class="sp"></div><div style="text-align:right"><b>${money(r.money)}đ</b><div class="muted sm">${fmtRoom(r.credit)} phòng</div></div></div>
+      <div class="muted sm" style="margin-top:8px;white-space:pre-line">${r.det.map(esc).join('\n')}</div></div>`).join('')||'<p class="muted" style="text-align:center">Chưa có phòng nào được báo trong khoảng này.</p>'}</div>
+    <div class="scroll desk-only"><table class="tbl"><thead><tr><th>Stt</th><th>Họ tên</th><th>Bộ phận</th><th class="r">Số ca</th><th class="r">Phòng đã báo</th><th class="r">Phòng tính lương</th><th class="r">Đơn giá/phòng</th><th class="r">Thành tiền</th><th>Chi tiết phòng theo ngày</th></tr></thead><tbody>
+      ${d.rows.map((r,i)=>`<tr><td>${i+1}</td><td class="nw"><b>${esc(r.u.name)}</b></td><td>${esc(r.u.dept||'')}</td><td class="r">${r.shifts}</td><td class="r">${r.reported}</td><td class="r"><b>${fmtRoom(r.credit)}</b></td><td class="r">${r.rate1!=null?money(r.rate1):'Nhiều mức'}</td><td class="r"><b>${money(r.money)}</b></td>
+        <td class="sm" style="min-width:320px">${r.det.map(esc).join('<br>')}</td></tr>`).join('')||'<tr><td colspan="9" class="muted" style="text-align:center;padding:16px">Chưa có phòng nào được báo trong khoảng này.</td></tr>'}
+      ${d.rows.length?`<tr class="tot"><td colspan="4"><b>Tổng</b></td><td class="r"><b>${d.reported}</b></td><td class="r"><b>${fmtRoom(d.credit)}</b></td><td></td><td class="r"><b>${money(d.money)}</b></td><td></td></tr>`:''}
+    </tbody></table></div>`}
+    <p class="muted sm">In / Excel: trang 1 là bảng tổng hợp, các trang sau là bảng HK từng ngày (mỗi người một dòng). Chỉ phòng đã được xác nhận mới tính tiền. Phòng tính lương: phòng nhiều người cùng báo trong một ngày thì chia đều (nhóm 4 người dọn 16 phòng → mỗi người 4 phòng). </p>`;
+}
+/* ---- Bảng lương khoán theo mẫu HK của Terracotta: mỗi ngày một bảng theo nhóm + trang tổng tháng ----
+   Nhóm = những người cùng báo chung phòng trong ngày. Chỉ tính ca đã được xác nhận. */
+function khDays(shifts,U,from,to,userId,dept){
+  const D=khCalc(shifts,U,from,to),ok=p=>(!userId||p.u.id===userId)&&(!dept||normDept(p.u.dept)===dept);
+  return Object.keys(D).sort().map(day=>{const P=Object.values(D[day].P).filter(ok);
+    const members=P.filter(p=>p.rooms.length).map(p=>({u:p.u,credit:p.credit,rate:p.rate,money:p.money,rooms:p.rooms}));
+    const pl=P.filter(p=>p.pend.length),pr=new Set(pl.flatMap(p=>p.pend));
+    const pend={n:pr.size,people:pl.length,khus:[...new Set([...pr].map(r=>roomKhu(r)||'?'))].sort()};
+    const khus=[...new Set(members.flatMap(m=>m.rooms.map(r=>roomKhu(r)||'?')))].sort();
+    return {day,groups:members.length?[{members}]:[],khus,pend};
+  }).filter(d=>d.groups.length||d.pend.n);
+}
+const khSign=()=>Array.isArray(S.khSign)&&S.khSign.length?S.khSign:DEFAULT_SETTINGS.khSign;
+const dateLine=d=>{const x=new Date(d);return `${esc(S.khPlace||'Đà Lạt')}, ngày ${String(x.getDate()).padStart(2,'0')} tháng ${String(x.getMonth()+1).padStart(2,'0')} năm ${x.getFullYear()}`};
+const khSignHTML=()=>`<div class="sign4">${khSign().map(([t,n,c])=>`<div><b>${esc(t)}</b><div class="sp4"></div><b>${esc(n||'')}</b><div>${esc(c||'')}</div></div>`).join('')}</div>`;
+/* Mỗi người một dòng (tạm không phân nhóm): số phòng từng khu của chính người đó, phòng làm chung vẫn chia đều */
+const hkPeople=D=>D.groups.flatMap(g=>g.members).map(m=>{const byKhu={};m.rooms.forEach(r=>{const k=roomKhu(r)||'?';byKhu[k]=(byKhu[k]||0)+1});return {...m,byKhu}}).sort((a,b)=>a.u.name.localeCompare(b.u.name,'vi'));
+function hkDayHTML(D){
+  const P=hkPeople(D),tot={};D.khus.forEach(k=>tot[k]=P.reduce((a,m)=>a+(m.byKhu[k]||0),0));
+  const tR=P.reduce((a,m)=>a+m.rooms.length,0),tC=P.reduce((a,m)=>a+m.credit,0),tM=P.reduce((a,m)=>a+m.money,0);
+  return `<div class="sheet hk"><div class="hd"><img src="${LOGO}" alt=""></div>
+    <div class="hkdep">${esc(S.khDeptName||'Housekeeping Department')}</div><h2>${esc(S.khTitle||'BẢNG TÍNH LƯƠNG HK LÀM THÊM GIỜ')}</h2>
+    <div class="hkd"><span>Ngày: ${dmy(D.day)}</span><span>Kỳ tính lương: ${LASTKH?LASTKH.range:''}</span></div>
+    <table><thead><tr><th>Stt</th><th>Họ và tên</th>${D.khus.map(k=>`<th>Khu ${k}</th>`).join('')}<th>Tổng số phòng</th><th>Số phòng tính lương</th><th>Tiền công /phòng</th><th>Tiền phụ cấp</th><th>Tiền công</th><th>Ghi chú (phòng đã dọn)</th></tr></thead>
+    <tbody>${P.map((m,i)=>`<tr><td class="c">${i+1}</td><td class="nw">${esc(m.u.name)}</td>${D.khus.map(k=>`<td class="c">${m.byKhu[k]||''}</td>`).join('')}<td class="c"><b>${m.rooms.length}</b></td>
+      <td class="c">${fmtRoom(m.credit)}</td><td class="r">${money(m.rate)}</td><td></td><td class="r">${money(m.money)}</td><td class="det">${esc(roomsText(m.rooms))}${Math.abs(m.credit-m.rooms.length)>0.005?' <i>(có phòng làm chung, chia đều)</i>':''}</td></tr>`).join('')}
+    <tr class="tot"><td></td><td class="c">Tổng</td>${D.khus.map(k=>`<td class="c">${tot[k]}</td>`).join('')}<td class="c">${tR}</td><td class="c">${fmtRoom(tC)}</td><td></td><td></td><td class="r">${money(tM)}</td><td></td></tr></tbody></table>
+    ${D.pend&&D.pend.n?`<div class="hkpend">⏳ Ngày này còn <b>${D.pend.n} phòng</b> (khu ${D.pend.khus.join(', ')}) của ${D.pend.people} người <b>chưa được xác nhận</b>, chưa đưa vào bảng. Xác nhận ở tab Phòng khoán rồi bấm Tính lại.</div>`:''}
+    <div class="hkdl">${dateLine(D.day)}</div>${khSignHTML()}</div>`;
+}
+function hkMonthHTML(d){
+  return `<div class="sheet hk"><div class="hd"><img src="${LOGO}" alt=""></div>
+    <div class="hkdep">${esc(S.khDeptName||'Housekeeping Department')}</div><h2>TỔNG HỢP LƯƠNG KHOÁN PHÒNG</h2><div class="sub">${d.range}</div>
+    <table><thead><tr><th>Stt</th><th>Họ và tên</th><th>Bộ phận</th><th>Số ngày làm</th><th>Phòng tính lương</th><th>Tiền công /phòng</th><th>Tiền phụ cấp</th><th>Tiền công</th><th>STK</th><th>Ngân hàng</th><th>Ký nhận</th></tr></thead><tbody>
+    ${d.rows.map((r,i)=>`<tr><td class="c">${i+1}</td><td>${esc(r.u.name)}</td><td class="c">${esc(r.u.dept||'')}</td><td class="c">${Object.values(r.days).filter(x=>x.credit>0).length}</td><td class="c">${fmtRoom(r.credit)}</td><td class="r">${r.rate1!=null?money(r.rate1):'Nhiều mức'}</td><td></td><td class="r">${money(r.money)}</td><td>${esc(r.u.stk||'')}</td><td class="c">${esc(r.u.bank||'')}</td><td></td></tr>`).join('')||'<tr><td colspan="11" class="c" style="padding:14px">Chưa có phòng nào được xác nhận.</td></tr>'}
+    <tr class="tot"><td colspan="4" class="c">Tổng</td><td class="c">${fmtRoom(d.credit)}</td><td></td><td></td><td class="r">${money(d.money)}</td><td></td><td></td><td></td></tr></tbody></table>
+    ${d.pending?`<div style="font-size:12px;margin-top:4px;font-style:italic">Còn ${d.pending} phòng chưa xác nhận, chưa tính trong bảng này.</div>`:''}
+    <div class="hkdl">${dateLine(d.to<today()?d.to:today())}</div>${khSignHTML()}</div>`;
+}
+const khPrintHTML=()=>[hkMonthHTML(LASTKH),...LASTHK.filter(D=>D.groups.length).map(hkDayHTML)].join('<div class="pbreak"></div>');
+async function exportKhoan(){
+  const d=LASTKH,days=LASTHK;if(!d)return;
+  const fname=`Luong-khoan-HK-${d.from}_${d.to}`;
+  try{
+    if(!window.ExcelJS)await loadScript('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js');
+    const wb=new ExcelJS.Workbook();const logo=wb.addImage({base64:LOGO.split(',')[1],extension:'png'});
+    const thin={style:'thin'},B={top:thin,left:thin,bottom:thin,right:thin},TNR='Times New Roman';
+    const head=(ws,ncol,title,sub,right)=>{
+      ws.pageSetup={paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:0.3,right:0.3,top:0.4,bottom:0.4,header:0.2,footer:0.2}};
+      ws.addImage(logo,{tl:{col:0,row:0},ext:{width:190,height:52}});ws.getRow(1).height=20;ws.getRow(2).height=20;ws.getRow(3).height=8;
+      ws.getCell('A4').value=S.khDeptName||'Housekeeping Department';ws.getCell('A4').font={name:TNR,italic:true,size:11};
+      ws.mergeCells(5,1,5,ncol);const t=ws.getCell(5,1);t.value=title;t.font={name:TNR,bold:true,size:16};t.alignment={horizontal:'center'};
+      ws.getCell(6,1).value=sub;ws.getCell(6,1).font={name:TNR,bold:true};if(right){ws.mergeCells(6,ncol-2,6,ncol);const rc=ws.getCell(6,ncol-2);rc.value=right;rc.font={name:TNR,bold:true};rc.alignment={horizontal:'right'}}
+    };
+    const hdrRow=(ws,r,cells)=>{const row=ws.getRow(r);cells.forEach((v,i)=>{const c=row.getCell(i+1);c.value=v;c.font={name:TNR,bold:true};c.alignment={horizontal:'center',vertical:'middle',wrapText:true};c.border=B});row.height=36};
+    const signs=(ws,r,ncol)=>{const S4=khSign(),pos=[1,4,Math.max(7,ncol-3),Math.max(9,ncol-1)];
+      ws.getCell(r,ncol-1).value=dateLine(d.to<today()?d.to:today()).replace(/&amp;/g,'&');ws.getCell(r,ncol-1).font={name:TNR,italic:true};
+      S4.forEach(([t,n,c],i)=>{const col=pos[i];[[r+2,t,true],[r+8,n,true],[r+9,c,false]].forEach(([rr,v,b])=>{const x=ws.getCell(rr,col);x.value=v;x.font={name:TNR,bold:b}})})};
+    const fmtR=(c,v)=>{c.numFmt=Math.abs(v-Math.round(v))<1e-9?'0':'0.00'};
+    const dayShs=days.filter(x=>x.groups.length).map(D=>({D,name:D.day.slice(8,10)+'-'+D.day.slice(5,7)}));
+    const colL=x=>{let t='';for(;x>0;x=Math.floor((x-1)/26))t=String.fromCharCode(65+(x-1)%26)+t;return t};
+    const ref={}; // userId -> ô "Tiền công" của người đó ở từng trang ngày → trang tổng cộng đúng từ các trang ngày
+    for(const {D,name} of dayShs){const cM=2+D.khus.length+5;hkPeople(D).forEach((m,i)=>(ref[m.u.id]=ref[m.u.id]||[]).push(`'${name}'!${colL(cM)}${8+i}`))}
+    { // trang tổng tháng
+      const ws=wb.addWorksheet('Tong thang'),nc=11;
+      head(ws,nc,'TỔNG HỢP LƯƠNG KHOÁN PHÒNG',d.range,'');
+      hdrRow(ws,7,['Stt','Họ và tên','Bộ phận','Số ngày làm','Phòng tính lương','Tiền công /phòng','Tiền phụ cấp','Tiền công','STK','Ngân hàng','Ký nhận']);
+      let r=8;d.rows.forEach((x,i)=>{const row=ws.getRow(r);
+        row.values=[i+1,x.u.name,x.u.dept||'',Object.values(x.days).filter(y=>y.credit>0).length,x.credit,x.rate1,null,null,x.u.stk||'',x.u.bank||'',''];fmtR(row.getCell(5),x.credit);
+        const rf=ref[x.u.id]||[];row.getCell(8).value=rf.length?{formula:`${rf.join('+')}+G${r}`,result:x.money}:x.money;
+        for(let c=1;c<=nc;c++){const y=row.getCell(c);y.border=B;y.font={name:TNR};y.alignment={vertical:'middle',horizontal:c===2?'left':'center'}}
+        [6,8].forEach(c=>row.getCell(c).numFmt='#,##0');row.getCell(9).numFmt='@';r++});
+      const tr=ws.getRow(r);tr.getCell(2).value='Tổng';tr.getCell(5).value={formula:`SUM(E8:E${r-1})`,result:d.credit};fmtR(tr.getCell(5),d.credit);tr.getCell(8).value={formula:`SUM(H8:H${r-1})`};tr.getCell(8).numFmt='#,##0';
+      for(let c=1;c<=nc;c++){const y=tr.getCell(c);y.border=B;y.font={name:TNR,bold:true};y.alignment={horizontal:'center'}}
+      ws.columns.forEach((c,i)=>c.width=[6,26,14,10,12,14,12,14,18,14,14][i]);
+      signs(ws,r+2,nc);
+    }
+    for(const {D,name} of dayShs){
+      const K=D.khus,P=hkPeople(D),nc=2+K.length+6,ws=wb.addWorksheet(name);
+      head(ws,nc,S.khTitle||'BẢNG TÍNH LƯƠNG HK LÀM THÊM GIỜ','Ngày: '+dmy(D.day),'Kỳ tính lương: '+d.range);
+      hdrRow(ws,7,['Stt','Họ và tên',...K.map(k=>'Khu '+k),'Tổng số phòng','Số phòng tính lương','Tiền công /phòng','Tiền phụ cấp','Tiền công','Ghi chú (phòng đã dọn)']);
+      const cT=2+K.length+1,cS=cT+1,cR=cS+1,cP=cR+1,cM=cP+1,cN=cM+1,L=n=>ws.getColumn(n).letter;let r=8;
+      P.forEach((m,i)=>{const row=ws.getRow(r);
+        row.getCell(1).value=i+1;row.getCell(2).value=m.u.name;K.forEach((k,ki)=>{if(m.byKhu[k])row.getCell(3+ki).value=m.byKhu[k]});
+        row.getCell(cT).value={formula:`SUM(${L(3)}${r}:${L(2+K.length)}${r})`,result:m.rooms.length};row.getCell(cS).value=m.credit;fmtR(row.getCell(cS),m.credit);row.getCell(cR).value=m.rate;
+        row.getCell(cM).value={formula:`ROUND(${L(cR)}${r}*${L(cS)}${r},0)+${L(cP)}${r}`,result:m.money};row.getCell(cN).value=roomsText(m.rooms)+(Math.abs(m.credit-m.rooms.length)>0.005?' (có phòng làm chung, chia đều)':'');
+        for(let c=1;c<=nc;c++){const x=row.getCell(c);x.border=B;x.font={name:TNR};x.alignment={vertical:'middle',horizontal:c===2||c===cN?'left':'center',wrapText:c===cN}}
+        [cR,cM].forEach(c=>row.getCell(c).numFmt='#,##0');r++});
+      const tr=ws.getRow(r);tr.getCell(2).value='Tổng';
+      [...K.map((_,ki)=>3+ki),cT,cM].forEach(c=>tr.getCell(c).value={formula:`SUM(${L(c)}8:${L(c)}${r-1})`});{const tc=P.reduce((a,m)=>a+m.credit,0);tr.getCell(cS).value={formula:`SUM(${L(cS)}8:${L(cS)}${r-1})`,result:tc};fmtR(tr.getCell(cS),tc)}tr.getCell(cM).numFmt='#,##0';
+      for(let c=1;c<=nc;c++){const x=tr.getCell(c);x.border=B;x.font={name:TNR,bold:true};x.alignment={horizontal:'center'}}
+      ws.columns.forEach((c,i)=>c.width=i===0?6:i===1?26:i===cN-1?46:i>=2&&i<2+K.length?9:14);
+      signs(ws,r+2,nc);
+    }
+    const buf=await wb.xlsx.writeBuffer();download(fname+'.xlsx',new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+  }catch(e){console.error(e);download(fname+'.xls',`<html><head><meta charset="utf-8"></head><body>${khPrintHTML().replace(/<img[^>]*>/g,'')}</body></html>`,'application/vnd.ms-excel')}
+}
+/* Tải PDF khổ A4 ngang trực tiếp (không qua hộp thoại in, mở ra là nằm ngang ngay) */
+async function exportKhoanPdf(){const d=LASTKH;if(!d)return;return pdfLandscape([hkMonthHTML(d),...LASTHK.filter(D=>D.groups.length).map(hkDayHTML)],`Luong-khoan-HK-${d.from}_${d.to}.pdf`)}
+async function pdfLandscape(pages,fname){
+  toast('Đang tạo PDF…');
+  try{
+    if(!window.html2canvas)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+    if(!window.jspdf)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    const box=document.createElement('div');box.style.cssText='position:fixed;left:-20000px;top:0;width:1400px;background:#fff;padding:0';document.body.appendChild(box);
+    const pdf=new jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'});const W=297,H=210,M=8;
+    for(let i=0;i<pages.length;i++){
+      box.innerHTML=`<div style="padding:24px 28px">${pages[i]}</div>`;
+      await Promise.all([...box.querySelectorAll('img')].map(im=>im.complete?0:new Promise(r=>{im.onload=im.onerror=r})));
+      const cv=await html2canvas(box.firstElementChild,{scale:2,backgroundColor:'#ffffff',useCORS:true});
+      const iw=W-2*M,pagePx=Math.floor(cv.width*(H-2*M)/iw); // trang dài thì cắt sang trang sau, không thu nhỏ chữ
+      for(let y=0,first=true;y<cv.height;y+=pagePx,first=false){
+        const h=Math.min(pagePx,cv.height-y),c=document.createElement('canvas');c.width=cv.width;c.height=h;c.getContext('2d').drawImage(cv,0,y,cv.width,h,0,0,cv.width,h);
+        if(i||!first)pdf.addPage('a4','landscape');
+        pdf.addImage(c.toDataURL('image/jpeg',0.92),'JPEG',M,M,iw,iw*h/cv.width);
+      }
+    }
+    box.remove();
+    download(fname,pdf.output('blob'));
+  }catch(e){console.error(e);alert('Chưa tạo được PDF (kiểm tra mạng). Chị dùng nút In / Lưu PDF thay thế.')}
+}
+let LASTHK=[],KVIEW='ngay';
+function showDayRooms(day){
+  DB.all('shifts').then(all=>{const rs=new Set();all.filter(s=>s.kh&&ymd(s.inAt)===day).forEach(s=>roomsOf(s).forEach(r=>rs.add(r)));
+    const g=roomsByKhu([...rs]);
+    modal(`<h3>Phòng đã dọn ngày ${dmy(day)} · ${rs.size} phòng</h3>${Object.keys(g).length?Object.entries(g).map(([k,list])=>`<div class="rbox"><b>Khu ${k}</b> <span class="muted sm">(${list.length} phòng)</span><div class="rlist">${list.map(r=>`<span>${r}</span>`).join('')}</div></div>`).join(''):'<p class="muted">Chưa có phòng nào.</p>'}
+      <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn ghost" data-x="close">Đóng</button></div>`)});
+}
 async function tabPay(){
+  if(PSUB==='khoan')return tabKhoan();
   const {users}=await loadAll();
   LASTPAY=await computePayroll(P.from,P.to,P.user,P.dept);
-  $('#tabBody').innerHTML=`
+  $('#tabBody').innerHTML=`${paySub()}
     <div class="sectionT">Bảng tính lương theo khoảng ngày</div>
     ${quickBtns('P')}
     <div class="filters" style="margin-top:10px">
       <div><label>Từ ngày</label><input type="date" id="pf" value="${P.from}"></div>
       <div><label>Đến ngày</label><input type="date" id="pt" value="${P.to}"></div>
-      ${staffFilterHTML(users,P.user,P.dept,'p')}
+      ${staffFilterHTML(users.filter(u=>!isKH(u)),P.user,P.dept,'p',true)}
       <button class="btn" data-act="payFilter">Tính</button><div class="sp"></div>
-      <button class="btn ghost" data-act="payPrint">🖨️ In / Lưu PDF</button>
+      <button class="btn ghost" data-act="payPrint">🖨️ In</button><button class="btn ghost" onclick="pdfLandscape([payrollHTML(LASTPAY)],'Bang-luong-'+LASTPAY.from+'_'+LASTPAY.to+'.pdf')">📄 Tải PDF</button>
       <button class="btn green" data-act="payXlsx">⬇️ Xuất Excel</button>
     </div>
     <div class="stats"><div class="stat"><div class="k">Số người</div><div class="v">${LASTPAY.rows.length}</div></div>
@@ -1190,9 +1549,9 @@ let USUB='tv',UFILT='all';
 async function tabUsers(){
   const {users,shifts}=await loadAll();
   const openIds=new Set(shifts.filter(s=>!s.outAt).map(s=>s.userId));
-  const ord={admin:0,acc:1,hr_head:2,hr:3,dept_head:4,staff:9};
+  const ord={admin:0,acc:1,hr_head:2,hr:3,hk_head:4,dept_head:5,staff:9};
   const list=users.sort((a,b)=>(ord[a.role]??9)-(ord[b.role]??9)||a.name.localeCompare(b.name,'vi'));
-  const mgrs=list.filter(isMgr),staffAll=list.filter(u=>!isMgr(u));
+  const mgrs=list.filter(isMgr),khAll=list.filter(u=>!isMgr(u)&&isKH(u)),staffAll=list.filter(u=>!isMgr(u)&&(USUB==='kh'?isKH(u):!isKH(u))),tvN=list.filter(u=>!isMgr(u)&&!isKH(u)).length;
   const nOn=staffAll.filter(u=>u.active).length,nOff=staffAll.length-nOn;
   const staff=staffAll.filter(u=>UFILT==='on'?u.active:UFILT==='off'?!u.active:true);
   const st=u=>!u.active?'<span class="tag off">Đã khoá</span>':openIds.has(u.id)?'<span class="tag open">Đang trong ca</span>':'<span class="tag ok">Hoạt động</span>';
@@ -1200,22 +1559,22 @@ async function tabUsers(){
   const ph=u=>u.phone?`<b>${fmtPhone(u.phone)}</b>`:'<span class="tag warn">Thiếu SĐT</span>';
   const editB=u=>CAN.editUser(u)?`<button class="btn ghost sm" data-act="editUser" data-id="${u.id}">Sửa</button>`:'';
   const histB=u=>CAN.viewAtt()?`<button class="btn ghost sm" data-act="userHist" data-id="${u.id}">Chấm công</button>`:'';
-  const rowTV=u=>`<tr><td>${who(u)}</td><td class="nw">${ph(u)}</td><td>${esc(u.dept||'')}</td><td class="nw">${u.type==='TT'?'Thực tập':'Thời vụ'}</td><td class="r">${money(u.rate)}</td>
+  const rowTV=u=>`<tr><td>${who(u)}</td><td class="nw">${ph(u)}</td><td>${esc(u.dept||'')}</td><td class="nw">${typeLabel(u.type)}</td><td class="r nw">${money(u.rate)}${isKH(u)?'<span class="muted sm">/phòng</span>':''}</td>
       <td>${[u.stk,u.bank].filter(Boolean).map(esc).join(' · ')}</td><td>${st(u)}${u.photo?'':' <span class="tag warn">Thiếu ảnh gốc</span>'}</td><td class="nw">${editB(u)} ${histB(u)}</td></tr>`;
   const rowNB=u=>`<tr><td>${who(u)}</td><td class="nw">${ph(u)}</td><td><span class="tag edit">${ROLE_SHORT[u.role]||u.role}</span></td><td>${esc(u.dept||'')}</td><td>${st(u)}</td><td class="nw">${editB(u)}</td></tr>`;
   const card=u=>`<div class="mcard"><div class="mh"><img class="avatar" src="${avatar(u)}" alt=""><div><b>${esc(u.name)}</b><div class="sm">${u.phone?'📱 '+fmtPhone(u.phone):'<span class="tag warn">Thiếu SĐT</span>'}</div></div><div class="sp"></div>${st(u)}</div>
-    <div class="mf">${isMgr(u)?`<span class="tag edit">${ROLE_SHORT[u.role]||u.role}</span>${u.dept?'<span class="muted sm">'+esc(u.dept)+'</span>':''}`:`<span>${esc(u.dept||'')}</span><span class="muted sm">· ${u.type==='TT'?'Thực tập':'Thời vụ'} · ${money(u.rate)}đ/giờ</span>`}${u.photo||isMgr(u)?'':'<span class="tag warn">Thiếu ảnh gốc</span>'}</div>
+    <div class="mf">${isMgr(u)?`<span class="tag edit">${ROLE_SHORT[u.role]||u.role}</span>${u.dept?'<span class="muted sm">'+esc(u.dept)+'</span>':''}`:`<span>${esc(u.dept||'')}</span><span class="muted sm">· ${typeLabel(u.type)} · ${money(u.rate)}đ/${isKH(u)?'phòng':'giờ'}</span>`}${u.photo||isMgr(u)?'':'<span class="tag warn">Thiếu ảnh gốc</span>'}</div>
     ${u.stk&&!isMgr(u)?`<div class="muted sm" style="margin-top:4px">🏦 ${esc(u.stk)} · ${esc(u.bank||'')}</div>`:''}
     <div class="mf"><div class="sp"></div>${isMgr(u)?'':histB(u)}${editB(u)}</div></div>`;
-  const sub=`<div class="usub">${[['tv',`Thời vụ (${staffAll.length})`],['nb',`Nội bộ (${mgrs.length})`]].map(([k,l])=>`<button class="btn sm ${USUB===k?'':'ghost'}" data-act="usub" data-k="${k}">${l}</button>`).join('')}</div>`;
+  const sub=`<div class="usub">${[['tv',`Thời vụ (${tvN})`],['kh',`Làm khoán (${khAll.length})`],['nb',`Nội bộ (${mgrs.length})`]].map(([k,l])=>`<button class="btn sm ${USUB===k?'':'ghost'}" data-act="usub" data-k="${k}">${l}</button>`).join('')}</div>`;
   const empty=(n,t)=>`<tr><td colspan="${n}" class="muted" style="text-align:center;padding:16px">${t}</td></tr>`;
   let body;
-  if(USUB==='tv'){
-    const msg=staffAll.length?'Không có ai ở trạng thái này.':'Chưa có nhân sự thời vụ.';
+  if(USUB==='tv'||USUB==='kh'){
+    const msg=staffAll.length?'Không có ai ở trạng thái này.':USUB==='kh'?'Chưa có nhân sự làm khoán. Bấm + Thêm nhân sự để tạo.':'Chưa có nhân sự thời vụ.';
     body=`<div class="row" style="margin:12px 0"><div class="ufilt">${[['all',`Tất cả (${staffAll.length})`],['on',`Đang hoạt động (${nOn})`],['off',`Đã khoá (${nOff})`]].map(([k,l])=>`<button class="btn sm ${UFILT===k?'':'ghost'}" data-act="ufilt" data-k="${k}">${l}</button>`).join('')}</div>
-        <div class="sp"></div>${CAN.addUser()?'<button class="btn ghost" data-act="bulkUser">⇪ Thêm hàng loạt</button><button class="btn" data-act="addUser">+ Thêm nhân sự</button>':''}</div>
+        <div class="sp"></div>${CAN.addUser()?'<button class="btn ghost" data-act="bulkUser">⇪ Thêm hàng loạt</button><button class="btn" data-act="addUser">+ Thêm nhân sự'+(USUB==='kh'?' khoán':'')+'</button>':''}</div>${USUB==='kh'?'<p class="muted sm" style="margin:-4px 0 10px">Nhân sự làm khoán check in/out bao nhiêu giờ cũng được, báo lại phòng đã dọn. Lương tính theo số phòng đã được xác nhận (xem ở Bảng lương → Khoán phòng).</p>':''}
       <div class="mlist mob-only">${staff.map(card).join('')||`<p class="muted" style="text-align:center">${msg}</p>`}</div>
-      <div class="scroll desk-only"><table class="tbl"><thead><tr><th>Họ tên</th><th>SĐT đăng nhập</th><th>Bộ phận</th><th>Loại</th><th class="r">Tiền công/giờ</th><th>STK · Ngân hàng</th><th>Trạng thái</th><th></th></tr></thead>
+      <div class="scroll desk-only"><table class="tbl"><thead><tr><th>Họ tên</th><th>SĐT đăng nhập</th><th>Bộ phận</th><th>Loại</th><th class="r">${USUB==='kh'?'Tiền công/phòng':'Tiền công/giờ'}</th><th>STK · Ngân hàng</th><th>Trạng thái</th><th></th></tr></thead>
         <tbody>${staff.map(rowTV).join('')||empty(8,msg)}</tbody></table></div>
       <p class="muted sm">Mật khẩu được mã hoá một chiều nên không ai xem lại được. Nhân viên quên mật khẩu thì bấm <b>Sửa → Tạo mật khẩu mới</b> rồi báo lại cho họ. Ảnh gốc hồ sơ dùng để đối chiếu khuôn mặt với ảnh check in/out.</p>`;
   }else{
@@ -1230,7 +1589,7 @@ async function tabUsers(){
 }
 /* ---- Phân quyền theo vị trí: Xem / Thêm / Sửa (chỉ Trưởng BP Kế toán được tick) ---- */
 let PERM_DRAFT=null;
-const PERM_HEAD={admin:['Trưởng BP Kế toán','TrBP KT'],acc:['NV Kế toán','NV KT'],hr_head:['Trưởng BP Nhân sự','TrBP NS'],hr:['NV Nhân sự','NV NS'],dept_head:['Trưởng BP khác','TrBP khác']};
+const PERM_HEAD={admin:['Trưởng BP Kế toán','TrBP KT'],acc:['NV Kế toán','NV KT'],hr_head:['Trưởng BP Nhân sự','TrBP NS'],hr:['NV Nhân sự','NV NS'],hk_head:['Trưởng BP Buồng phòng','TrBP BP'],dept_head:['Trưởng BP khác','TrBP khác']};
 function renderPerms(){
   const box=$('#permCard');if(!box)return;
   const top=isTop();
@@ -1274,9 +1633,9 @@ function deptOptions(mgr,cur){
   if(c&&!list.includes(c))list.push(c);
   return (c?'':'<option value="">— Chọn bộ phận —</option>')+list.map(d=>`<option ${d===c?'selected':''}>${esc(d)}</option>`).join('');
 }
-async function editUser(id,asMgr){
+async function editUser(id,asMgr,preType){
   const all0=await DB.all('users');
-  const u=id?all0.find(x=>x.id===id):(asMgr?{role:'hr',active:true,dept:'Văn phòng'}:{role:'staff',active:true,dept:S.defaultDept,rate:S.defaultRate,bank:S.defaultBank,type:'TV'});
+  const u=id?all0.find(x=>x.id===id):(asMgr?{role:'hr',active:true,dept:'Văn phòng'}:(preType==='KH'?{role:'staff',active:true,dept:'Buồng phòng',rate:100000,bank:S.defaultBank,type:'KH'}:{role:'staff',active:true,dept:S.defaultDept,rate:S.defaultRate,bank:S.defaultBank,type:'TV'}));
   if(!u)return;
   if(id?!CAN.editUser(u):!(asMgr?CAN.manageRoles():CAN.addUser()))return alert('Bạn không có quyền '+(id?'sửa':'thêm')+' tài khoản này.');
   let photo=u.photo||null;
@@ -1289,8 +1648,8 @@ async function editUser(id,asMgr){
       <div><label>Họ và tên *</label><input id="un" value="${esc(u.name||'')}"></div>
       <div><label>Số điện thoại (dùng để đăng nhập) *</label><input id="uph2" type="tel" inputmode="numeric" maxlength="10" value="${esc(u.phone||'')}" placeholder="VD: 0905123456"></div>
       <div><label>Bộ phận</label><select id="ud"></select></div>
-      <div class="so"><label>Tiền công / giờ (đ)</label><input id="urt" type="number" min="0" step="1000" value="${+u.rate||0}"></div>
-      <div class="so"><label>Loại</label><select id="ut"><option value="TV" ${u.type!=='TT'?'selected':''}>TV – Thời vụ</option><option value="TT" ${u.type==='TT'?'selected':''}>TT – Thực tập</option></select></div>
+      <div class="so"><label id="urtl">${isKH(u)?'Tiền công / phòng (đ)':'Tiền công / giờ (đ)'}</label><input id="urt" type="number" min="0" step="1000" value="${+u.rate||0}"></div>
+      <div class="so"><label>Loại</label><select id="ut" onchange="const k=this.value==='KH';$('#urtl').textContent=k?'Tiền công / phòng (đ)':'Tiền công / giờ (đ)';if(k&&+$('#urt').value<50000)$('#urt').value=100000;if(!k&&+$('#urt').value>=50000)$('#urt').value=${+S.defaultRate||37000}"><option value="TV" ${u.type!=='TT'&&u.type!=='KH'?'selected':''}>TV – Thời vụ (theo giờ)</option><option value="TT" ${u.type==='TT'?'selected':''}>TT – Thực tập (theo giờ)</option><option value="KH" ${u.type==='KH'?'selected':''}>KH – Khoán phòng (theo số phòng)</option></select></div>
       <div class="so"><label>Số tài khoản</label><input id="us" value="${esc(u.stk||'')}" inputmode="numeric"></div>
       <div class="so"><label>Ngân hàng</label><input id="ub" value="${esc(u.bank||'')}"></div>
     </div>
@@ -1347,6 +1706,7 @@ async function editUser(id,asMgr){
 async function tabSet(){
   $('#tabBody').innerHTML=`
   <div class="grid2" style="gap:16px;align-items:start;margin-top:14px">
+
    <div class="card"><div class="sectionT" style="margin-top:0">Thông tin trên bảng lương</div>
     <label>Tên công ty</label><input id="s_co" value="${esc(S.company)}">
     <label>Địa chỉ dòng 1</label><input id="s_a1" value="${esc(S.addr1)}">
@@ -1422,8 +1782,8 @@ async function makeDemo(){
     ['Phạm Ngọc Anh','anh.pn','#3a7ca5','Nhà Hàng','TV',35000,'MBbank',['16:00','22:00']],
     ['Đỗ Thu Hà','ha.dt','#7a5ea8','Buồng phòng','TV',35000,'Vietcombank',['07:30','13:55']],
     ['Huỳnh Gia Bảo','bao.hg','#c08a1e','Bếp','TV',38000,'Techcombank',['15:00','22:00']],
-    ['Mai Quỳnh Như','nhu.mq','#d24d7c','Lễ tân','TT',30000,'MBbank',['14:00','22:00']],
-    ['Vũ Đức Tài','tai.vd','#4b7f52','Sự kiện','TV',40000,'ACB',['17:00','23:30']]];
+    ['Mai Quỳnh Như','nhu.mq','#d24d7c','Nhà hàng','TT',30000,'MBbank',['14:00','22:00']],
+    ['Vũ Đức Tài','tai.vd','#4b7f52','Bảo trì','TV',40000,'ACB',['17:00','23:30']]];
   const T=today(),now=Date.now(),days=[];for(let i=13;i>=0;i--)days.push(addDays(T,-i));
   // bảng mẫu đúng như file chị gửi: 06–07/11/2026
   const fixed={'lan.nt':[['2026-11-06','17:00','22:00']],'khoa.tm':[['2026-11-06','16:30','22:00'],['2026-11-07','16:30','22:00']],
@@ -1532,7 +1892,7 @@ async function bulkPreview(m){
   for(const r of rows){
     const [name,phone,dept,rate,type,stk,bank,pw]=r;const it={name:(name||'').trim(),err:'',phone:excelPhone(phone)};
     it.dept=normDept(dept||S.defaultDept);it.rate=+String(rate||'').replace(/[^\d]/g,'')||+S.defaultRate;
-    it.type=/^tt|thực tập|thuc tap/i.test(type||'')?'TT':'TV';it.stk=(stk||'').replace(/\s/g,'');it.bank=bank||S.defaultBank;
+    it.type=/^tt|thực tập|thuc tap/i.test(type||'')?'TT':/^kh|khoán|khoan/i.test(type||'')?'KH':'TV';it.stk=(stk||'').replace(/\s/g,'');it.bank=bank||S.defaultBank;
     if(!it.name)it.err='Thiếu họ tên';
     if(it.name){it.username=makeUsername(it.name,taken);if(!it.username)it.err='Họ tên không hợp lệ'}
     if(pw&&pw.length<6)it.err='Mật khẩu dưới 6 ký tự';
@@ -1623,16 +1983,20 @@ const ACTS={
   reqProfile(){reqProfile()},reqShift(d){reqShift(d.id)},reqCancel(d){reqCancel(d.id)},
   reqApprove(d){decideReq(d.id,true)},reqReject(d){decideReq(d.id,false)},install(){installApp()},
   chpw(){changePwModal(false)},
-  checkin(){staffCheck('in')},checkout(){staffCheck('out')},
+  checkin(){staffCheck('in')},checkout(){staffCheck('out')},srooms(){staffRooms()},
   tab(d){TAB=d.tab;renderAdmin()},
   viewShift(d){viewShift(d.id)},editShift(d){editShift(d.id)},addShift(){editShift(null)},delShift(d){delShift(d.id)},
   attFilter(){F={from:$('#ff').value||today(),to:$('#ft').value||today(),...readFilt('f')};if(F.from>F.to)[F.from,F.to]=[F.to,F.from];tabAtt()},
   payFilter(){P={from:$('#pf').value||today(),to:$('#pt').value||today(),...readFilt('p')};if(P.from>P.to)[P.from,P.to]=[P.to,P.from];tabPay()},
   quick(d){const [a,b]=quickRange(d.k);if(d.t==='F'){F={from:a,to:b,...readFilt('f')};tabAtt()}else{P={from:a,to:b,...readFilt('p')};tabPay()}},
   payPrint(){printPayroll()},payXlsx(){exportXlsx()},
-  addUser(){editUser(null)},addMgr(){editUser(null,true)},editUser(d){editUser(d.id)},
+  addUser(){editUser(null,false,USUB==='kh'?'KH':null)},addMgr(){editUser(null,true)},editUser(d){editUser(d.id)},
   userHist(d){F={from:quickRange('month')[0],to:today(),user:d.id};TAB='att';renderAdmin()},
-  noSk(d){F.noSk=d.v==='1';tabAtt()},saveSet(){saveSettings()},permSave(){savePerms()},usub(d){USUB=d.k;tabUsers()},ufilt(d){UFILT=d.k;tabUsers()},
+  noSk(d){F.noSk=d.v==='1';tabAtt()},psub(d){PSUB=d.k;tabPay()},
+  kquick(d){const [a,b]=quickRange(d.k==='lmonth'?'lmonth':'month');K={from:a,to:b,...readFilt('k')};tabKhoan()},
+  khFilter(){K={from:$('#kf').value||mStart(),to:$('#kt').value||today(),...readFilt('k')};if(K.from>K.to)[K.from,K.to]=[K.to,K.from];tabKhoan()},
+  khPrint(){$('#printArea').innerHTML=khPrintHTML();setTimeout(()=>window.print(),200)},khPdf(){exportKhoanPdf()},khXlsx(){exportKhoan()},
+saveSet(){saveSettings()},permSave(){savePerms()},usub(d){USUB=d.k;tabUsers()},ufilt(d){UFILT=d.k;tabUsers()},
   async geoHere(){const i=$('#s_ginfo');i.textContent='Đang lấy vị trí…';try{const g=await getPos();$('#s_glat').value=g.lat;$('#s_glng').value=g.lng;i.textContent='Đã lấy (sai số ±'+g.acc+' m). Bấm Lưu cài đặt.'}catch(e){i.textContent='Không lấy được vị trí, hãy cho phép trình duyệt dùng vị trí.'}},backup(){backup()},wipe(){wipe()},demo(){makeDemo()},rmDemo(){removeDemo()},bulkUser(){bulkModal()}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const f=ACTS[b.dataset.act];if(f){e.preventDefault();f(b.dataset,b)}});
