@@ -1060,9 +1060,11 @@ let FILT_USERS=[];
 const uLabel=u=>u.name+(u.phone?' · '+fmtPhone(u.phone):'');
 function staffFilterHTML(users,sel,dept,pfx,noKP){
   FILT_USERS=users.filter(u=>u.role==='staff').sort((a,b)=>a.name.localeCompare(b.name,'vi'));
-  const depts=[...DEPTS_TV,...(noKP||!FILT_USERS.some(isKH)?[]:['Khoán phòng']),...new Set(FILT_USERS.map(u=>normDept(u.dept)).filter(d=>d&&!DEPTS_TV.includes(d)))];
+  const kp=noKP||!FILT_USERS.some(isKH)?[]:['Khoán phòng'];
+  // Tài khoản chỉ xem bộ phận mình (vd chị Thư - Buồng phòng): chỉ liệt kê bộ phận trong phạm vi + nhóm Khoán phòng nếu có
+  const depts=ownDept()?[normDept(ME.dept),...kp]:[...DEPTS_TV,...kp,...new Set(FILT_USERS.map(u=>normDept(u.dept)).filter(d=>d&&!DEPTS_TV.includes(d)))];
   const su=FILT_USERS.find(u=>u.id===sel);
-  return `${ownDept()?'':`<div style="min-width:150px"><label>Bộ phận</label><select id="${pfx}d" onchange="refreshUL('${pfx}')"><option value="">Tất cả bộ phận</option>${depts.map(d=>`<option ${d===dept?'selected':''}>${esc(d)}</option>`).join('')}</select></div>`}
+  return `${`<div style="min-width:150px"><label>Bộ phận</label><select id="${pfx}d" onchange="refreshUL('${pfx}')"><option value="">${ownDept()?'Tất cả ('+esc(normDept(ME.dept))+')':'Tất cả bộ phận'}</option>${depts.map(d=>`<option ${d===dept?'selected':''}>${esc(d)}</option>`).join('')}</select></div>`}
     <div style="min-width:220px;flex:1 1 220px;max-width:320px"><label>Nhân sự</label><input id="${pfx}u" list="${pfx}ul" autocomplete="off" placeholder="Gõ tên hoặc SĐT · để trống = tất cả" value="${su?esc(uLabel(su)):''}" onkeydown="if(event.key==='Enter'){event.preventDefault();this.closest('.filters').querySelector('[data-act$=Filter]').click()}" onfocus="this.select()"><datalist id="${pfx}ul">${ulOptions(dept)}</datalist></div>`;
 }
 const deptMatch=(u,dept)=>!dept||(dept==='Khoán phòng'?isKH(u):normDept(u.dept)===dept);
