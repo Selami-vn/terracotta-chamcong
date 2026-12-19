@@ -113,9 +113,9 @@ label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
 .odept{display:flex;flex-direction:column;align-items:flex-start;gap:2px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer;text-align:left;font:inherit;color:inherit}
 .odept .k{font-size:13px;color:var(--muted)}.odept .n{font-size:28px;font-weight:700;color:var(--brown);line-height:1.1}
 .odept.on{border-color:var(--brown);box-shadow:0 0 0 2px #a14c2422}.odept.zero{cursor:default;opacity:.6}.odept.zero .n{color:var(--muted)}
-.shpick{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.shpick button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:14px 8px;border-radius:14px;position:relative}
-.shpick button b{font-size:20px}.shpick button span{font-size:12px;color:var(--muted)}.shpick button i{font-style:normal;font-size:11px;color:#008a68}
+.shpick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.shpick button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:11px 4px;border-radius:14px;position:relative}
+.shpick button b{font-size:18px;white-space:nowrap}.shpick button span{font-size:12px;color:var(--muted)}.shpick button i{font-style:normal;font-size:11px;color:#008a68}
 .shpick button.on{background:#00AC82;color:#fff;border-color:#00AC82}.shpick button.on span,.shpick button.on i{color:#fff}
 .odet{margin-top:10px}
 .rfl{display:grid;grid-template-columns:46px repeat(4,1fr);gap:5px;align-items:center;margin-bottom:5px}.rfl>span{white-space:nowrap}
@@ -532,12 +532,12 @@ const fmtRoom=n=>Math.abs(n-Math.round(n))<0.005?String(Math.round(n)):n.toFixed
 /* Khung ca (chốt với Terracotta 27/11/2026): nhân viên tự chọn ca khi check in.
    Vào sớm / về trễ: chỉ tính trong khung ca. Vào trễ / về sớm: tính theo giờ thực tế.
    Quản lý sửa lại ca nếu chọn sai, tiền tự tính lại. Ca cũ chưa chọn khung tính theo giờ chốt cũ (Ca 1/Ca 2). */
-const SHIFT_LIST=[['6-14','06:00','14:00'],['7-15','07:00','15:00'],['8-16','08:00','16:00'],['14-22','14:00','22:00'],['17-22','17:00','22:00'],['18-22','18:00','22:00']];
+const SHIFT_LIST=[['6-11','06:00','11:00'],['6-12','06:00','12:00'],['6-14','06:00','14:00'],['7-14','07:00','14:00'],['7-15','07:00','15:00'],['8-16','08:00','16:00'],['14-18','14:00','18:00'],['14-22','14:00','22:00'],['17-22','17:00','22:00'],['18-22','18:00','22:00']];
 const shiftDef=k=>SHIFT_LIST.find(x=>x[0]===k);
 const shiftLabel=k=>{const d=shiftDef(k);return d?(+d[1].slice(0,2))+'h–'+(+d[2].slice(0,2))+'h':''};
 const atTime=(base,t)=>{const [h,m]=t.split(':');const d=new Date(base);d.setHours(+h,+m,0,0);return d};
-function suggestShift(now=new Date()){const t=now.getHours()*60+now.getMinutes();let best=null,bd=1e9;
-  for(const [k,a,b] of SHIFT_LIST){const sa=+a.slice(0,2)*60,eb=+b.slice(0,2)*60;if(t>=eb)continue;const d=Math.abs(t-sa);if(d<bd){bd=d;best=k}}return best}
+function suggestShift(now=new Date()){const t=now.getHours()*60+now.getMinutes();let best=null,bd=1e9,be=0;
+  for(const [k,a,b] of SHIFT_LIST){const sa=+a.slice(0,2)*60,eb=+b.slice(0,2)*60;if(t>=eb)continue;const d=Math.abs(t-sa);if(d<bd||(d===bd&&eb>be)){bd=d;best=k;be=eb}}return best}
 function shiftInfo(s){
   const d=new Date(s.inAt),def=shiftDef(s.sk);
   if(def)return {ca:shiftLabel(s.sk),sk:s.sk,start:atTime(d,def[1]),cap:atTime(d,def[2]),capOn:!!S.capOn&&!s.allowOver};
