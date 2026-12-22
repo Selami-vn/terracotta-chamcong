@@ -1585,7 +1585,7 @@ async function tabUsers(){
   if(USUB==='tv'||USUB==='kh'){
     const msg=staffAll.length?'Không có ai ở trạng thái này.':USUB==='kh'?'Chưa có nhân sự làm khoán. Bấm + Thêm nhân sự để tạo.':'Chưa có nhân sự thời vụ.';
     body=`<div class="row" style="margin:12px 0"><div class="ufilt">${[['all',`Tất cả (${staffAll.length})`],['on',`Đang hoạt động (${nOn})`],['off',`Đã khoá (${nOff})`]].map(([k,l])=>`<button class="btn sm ${UFILT===k?'':'ghost'}" data-act="ufilt" data-k="${k}">${l}</button>`).join('')}</div>
-        <div class="sp"></div>${CAN.addUser()?'<button class="btn ghost" data-act="bulkUser">⇪ Thêm hàng loạt</button><button class="btn" data-act="addUser">+ Thêm nhân sự'+(USUB==='kh'?' khoán':'')+'</button>':''}</div>${USUB==='kh'?'<p class="muted sm" style="margin:-4px 0 10px">Nhân sự làm khoán check in/out bao nhiêu giờ cũng được, báo lại phòng đã dọn. Lương tính theo số phòng đã được xác nhận (xem ở Bảng lương → Khoán phòng).</p>':''}
+        <div class="sp"></div>${ownDept()?'':`<span class="muted sm" title="Tính cả tài khoản nội bộ. Tài khoản đã khoá không tính." style="white-space:nowrap">Tài khoản hoạt động: <b style="color:${activeCount(users)>=MAX_ACC?'#c0392b':'inherit'}">${activeCount(users)}/${MAX_ACC}</b></span>`}${CAN.addUser()?'<button class="btn ghost" data-act="bulkUser">⇪ Thêm hàng loạt</button><button class="btn" data-act="addUser">+ Thêm nhân sự'+(USUB==='kh'?' khoán':'')+'</button>':''}</div>${USUB==='kh'?'<p class="muted sm" style="margin:-4px 0 10px">Nhân sự làm khoán check in/out bao nhiêu giờ cũng được, báo lại phòng đã dọn. Lương tính theo số phòng đã được xác nhận (xem ở Bảng lương → Khoán phòng).</p>':''}
       <div class="mlist mob-only">${staff.map(card).join('')||`<p class="muted" style="text-align:center">${msg}</p>`}</div>
       <div class="scroll desk-only"><table class="tbl"><thead><tr><th>Họ tên</th><th>SĐT đăng nhập</th><th>Bộ phận</th><th>Loại</th><th class="r">${USUB==='kh'?'Tiền công/phòng':'Tiền công/giờ'}</th><th>STK · Ngân hàng</th><th>Trạng thái</th><th></th></tr></thead>
         <tbody>${staff.map(rowTV).join('')||empty(8,msg)}</tbody></table></div>
@@ -1655,8 +1655,19 @@ function deptOptions(mgr,cur){
   if(c&&!list.includes(c))list.push(c);
   return (c?'':'<option value="">— Chọn bộ phận —</option>')+list.map(d=>`<option ${d===c?'selected':''}>${esc(d)}</option>`).join('');
 }
+/* Giới hạn gói: tối đa 80 tài khoản ĐANG HOẠT ĐỘNG (tính cả nội bộ). Tài khoản đã khoá hoặc đã xoá không tính. */
+const MAX_ACC=80;
+const activeCount=list=>list.filter(u=>u.active).length;
+function limitBox(extra){modal(`<div style="text-align:center;padding:6px 4px 2px"><div style="font-size:40px;line-height:1">🔒</div>
+  <h3 style="margin:10px 0 6px">Đã đạt giới hạn tài khoản</h3>
+  <p style="margin:0 0 10px">Hệ thống đang có <b>${MAX_ACC}/${MAX_ACC} tài khoản đang hoạt động</b> (tính cả tài khoản nội bộ), không tạo thêm được.</p>
+  <div class="hint" style="text-align:left;margin:0 0 10px">📞 Vui lòng <b>liên hệ đơn vị phát hành</b> để nâng cấp hệ thống.</div>
+  ${extra?`<p class="sm" style="margin:0 0 10px">${extra}</p>`:''}
+  <p class="muted sm" style="margin:0 0 14px">Tài khoản đã khoá hoặc đã xoá không tính vào giới hạn.</p>
+  <button class="btn" data-x="close">Đã hiểu</button></div>`)}
 async function editUser(id,asMgr,preType){
   const all0=await DB.all('users');
+  if(!id&&activeCount(all0)>=MAX_ACC)return limitBox();
   const u=id?all0.find(x=>x.id===id):(asMgr?{role:'hr',active:true,dept:'Văn phòng'}:(preType==='KH'?{role:'staff',active:true,dept:'Buồng phòng',rate:100000,bank:S.defaultBank,type:'KH'}:{role:'staff',active:true,dept:S.defaultDept,rate:S.defaultRate,bank:S.defaultBank,type:'TV'}));
   if(!u)return;
   if(id?!CAN.editUser(u):!(asMgr?CAN.manageRoles():CAN.addUser()))return alert('Bạn không có quyền '+(id?'sửa':'thêm')+' tài khoản này.');
@@ -1699,6 +1710,7 @@ async function editUser(id,asMgr,preType){
     if(!phone)return err.textContent='Nhập số điện thoại, người này dùng số này để đăng nhập.';
     if(!validPhone(phone))return err.textContent='Số điện thoại phải gồm 10 số, bắt đầu bằng 0 (VD: 0905123456).';
     const all=await DB.all('users');
+    if(active&&!(id&&u.active)&&activeCount(all.filter(x=>x.id!==id))>=MAX_ACC){limitBox(id?'Không mở khoá được tài khoản này. Có thể khoá bớt tài khoản không còn dùng rồi mở lại.':'');return err.textContent=`Đã đạt giới hạn ${MAX_ACC} tài khoản đang hoạt động. Vui lòng liên hệ đơn vị phát hành để nâng cấp hệ thống.`}
     const dupP=all.find(x=>x.id!==id&&normPhone(x.phone)===phone);if(dupP)return err.textContent='Số điện thoại này đã dùng cho '+dupP.name+'.';
     const username=u.username||makeUsername(name,new Set(all.filter(x=>x.id!==id).map(x=>x.username))); // mã nội bộ, không dùng để đăng nhập
     if(!id&&!pw)return err.textContent='Nhập mật khẩu cho tài khoản mới.';
@@ -2013,6 +2025,8 @@ function bulkModal(){
     const items=(m.items||[]).filter(x=>!x.err);if(!items.length)return;
     const b=$('#bgo',m);b.disabled=true;const must=$('#bmust',m).checked;
     const all=await DB.all('users'),taken=new Set(all.map(u=>u.username)),tp=new Set(all.map(u=>normPhone(u.phone)).filter(Boolean));const done=[];
+    const nNew=items.filter(x=>!taken.has(x.username)&&!(x.phone&&tp.has(x.phone))).length,room=MAX_ACC-activeCount(all);
+    if(nNew>room){b.disabled=false;return limitBox(`Hiện chỉ còn tạo thêm được <b>${Math.max(0,room)}</b> tài khoản, danh sách đang có <b>${nNew}</b> người mới. Bớt danh sách rồi thử lại.`)}
     for(const [k,x] of items.entries()){
       if(taken.has(x.username)||(x.phone&&tp.has(x.phone)))continue;taken.add(x.username);if(x.phone)tp.add(x.phone);
       b.textContent=`Đang tạo ${k+1}/${items.length}...`;
