@@ -113,7 +113,7 @@ label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
 .odept{display:flex;flex-direction:column;align-items:flex-start;gap:2px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer;text-align:left;font:inherit;color:inherit}
 .odept .k{font-size:13px;color:var(--muted)}.odept .n{font-size:28px;font-weight:700;color:var(--brown);line-height:1.1}
 .odept.on{border-color:var(--brown);box-shadow:0 0 0 2px #a14c2422}.odept.zero{cursor:default;opacity:.6}.odept.zero .n{color:var(--muted)}
-.shlist{display:flex;flex-direction:column;gap:6px}.shrow{display:grid;grid-template-columns:minmax(72px,auto) 1fr auto auto;gap:8px;align-items:center;padding:6px 10px;border:1px solid var(--line,#eadfd6);border-radius:10px}.shrow.off{opacity:.55}.shrow b{white-space:nowrap}
+.shlist{display:flex;flex-direction:column;gap:6px}.shrow{display:grid;grid-template-columns:minmax(72px,auto) 1fr auto auto;gap:8px;align-items:center;padding:6px 10px;border:1px solid var(--line,#eadfd6);border-radius:10px}.shrow.off{opacity:.55}.shrow b{white-space:nowrap}.dprow{grid-template-columns:1fr auto auto}
 .shpick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .shpick button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:11px 4px;border-radius:14px;position:relative}
 .shpick button b{font-size:18px;white-space:nowrap}.shpick button span{font-size:12px;color:var(--muted)}.shpick button i{font-style:normal;font-size:11px;color:#008a68}
@@ -621,7 +621,7 @@ async function init(){
   firebase.initializeApp(FB_CONFIG);fbAuth=firebase.auth();fbDb=firebase.database();
   $('#app').innerHTML='<div class="login"><div class="card" style="text-align:center"><img src="'+LOGO+'" alt="" style="max-width:220px"><p class="muted">Đang tải…</p></div></div>';
   try{S=Object.assign({},DEFAULT_SETTINGS,(await val('settings'))||{})}catch(e){}
-  applyShifts();
+  applyShifts();applyDepts();
   const LEGACY_PERMS=S.perms;delete S.perms;window.__LEGACY_PERMS=LEGACY_PERMS;
   if(!(await val('meta/initialized').catch(()=>null))){renderSetup();return}
   const user=await new Promise(r=>{const un=fbAuth.onAuthStateChanged(u=>{un();r(u)})});
@@ -1639,8 +1639,17 @@ async function savePerms(){
   try{await fbDb.ref('perms').set(out);PERMS=out;PERM_DRAFT=clean(out);toast('Đã lưu phân quyền');renderPerms()}catch(x){alert('Không lưu được: '+(x.message||x))}
 }
 /* Bộ phận: chọn từ danh sách cố định. Tài khoản nội bộ có thêm Kế toán, Nhân sự, Văn phòng. */
-const DEPTS_TV=['Nhà hàng','Buồng phòng','Bếp','Bảo trì'],DEPTS_NB=['Kế toán','Nhân sự','Văn phòng'];
-const normDept=d=>{const t=String(d||'').trim();return [...DEPTS_TV,...DEPTS_NB].find(x=>x.toLowerCase()===t.toLowerCase())||t};
+const BASE_DEPTS=['Nhà hàng','Buồng phòng','Bếp','Bảo trì'],DEPTS_NB=['Kế toán','Nhân sự','Văn phòng'];
+/* Bộ phận thời vụ: mặc định ở trên; khách tự thêm / ẩn ở Cài đặt (lưu settings/depts).
+   Không đổi tên, không xoá (nhân sự đã gắn tên bộ phận), chỉ ẩn khỏi danh sách chọn khi tạo/sửa nhân sự. */
+let DEPT_ALL=BASE_DEPTS.map(n=>[n,false]),DEPTS_TV=[...BASE_DEPTS];
+function applyDepts(){
+  let L=S.depts?Object.values(S.depts).filter(x=>x&&x.n).map(x=>[String(x.n),!!x.off]):null;
+  if(!L||!L.length)L=BASE_DEPTS.map(n=>[n,false]);
+  else for(const b of BASE_DEPTS)if(!L.some(x=>x[0]===b))L.push([b,false]);
+  DEPT_ALL=L;DEPTS_TV=L.filter(x=>!x[1]).map(x=>x[0]);
+}
+const normDept=d=>{const t=String(d||'').trim();return [...DEPT_ALL.map(x=>x[0]),...DEPTS_NB].find(x=>x.toLowerCase()===t.toLowerCase())||t};
 function deptOptions(mgr,cur){
   const list=mgr?[...DEPTS_TV,...DEPTS_NB]:[...DEPTS_TV];const c=normDept(cur);
   if(c&&!list.includes(c))list.push(c);
@@ -1731,6 +1740,7 @@ async function tabSet(){
     <label>Làm tròn số giờ mỗi ca (xuống)</label><select id="s_rd">${[[1,'Không làm tròn: tính theo phút thực tế (khuyên dùng)'],[15,'15 phút'],[30,'30 phút'],[60,'1 giờ']].map(([v,l])=>`<option value="${v}" ${+S.roundMin===v?'selected':''}>${l}</option>`).join('')}</select>
     <label>Tiền công/giờ mặc định cho nhân sự mới (đ)</label><input id="s_rt" type="number" step="1000" value="${S.defaultRate}">
     <div class="grid2"><div><label>Bộ phận mặc định</label><select id="s_dp">${deptOptions(false,S.defaultDept)}</select></div><div><label>Ngân hàng mặc định</label><input id="s_bk" value="${esc(S.defaultBank)}"></div></div>
+    <div id="dpBox">${deptBoxHTML()}</div>
     <label style="display:flex;gap:8px;align-items:center;color:var(--ink);margin-top:14px"><input type="checkbox" id="s_cap" style="width:auto" ${S.capOn?'checked':''}> <b>Chỉ tính công trong khung ca</b> (vào sớm, về trễ không tính phần dư)</label>
     <div id="shBox">${shiftBoxHTML()}</div>
     <details class="sm"><summary class="muted">Giờ chốt cho các ca cũ chưa chọn khung ca</summary>
@@ -1753,6 +1763,34 @@ async function tabSet(){
     <div class="row"><button class="btn ghost" data-act="backup">⬇️ Sao lưu (JSON)</button>
     <button class="btn ghost" data-act="demo">✨ Tạo dữ liệu mẫu</button><button class="btn ghost" data-act="rmDemo">🧹 Xoá dữ liệu mẫu</button><div class="sp"></div><button class="btn danger" data-act="wipe">Xoá toàn bộ dữ liệu</button></div>
   </div>`;
+}
+function deptBoxHTML(){
+  return `<div class="sectionT" style="margin:12px 0 6px">Danh sách bộ phận</div>
+  <div class="shlist">${DEPT_ALL.map(([n,off],i)=>`<div class="shrow dprow ${off?'off':''}"><b>${esc(n)}</b><span class="tag ${off?'':'ok'}">${off?'Đã ẩn':'Đang dùng'}</span><button class="btn sm ghost" data-act="dpToggle" data-i="${i}">${off?'Hiện lại':'Ẩn'}</button></div>`).join('')}</div>
+  <div class="row" style="gap:8px;align-items:flex-end;margin-top:8px"><div style="flex:1"><label>Tên bộ phận mới</label><input id="dp_n" maxlength="30" placeholder="VD: DVKH"></div><button class="btn" data-act="dpAdd">+ Thêm bộ phận</button></div>
+  <p class="muted sm" style="margin:6px 0 0">Thêm hoặc ẩn có hiệu lực ngay, không cần bấm Lưu cài đặt. Bộ phận đã thêm không đổi tên, không xoá được (vì nhân sự và bảng công đang gắn tên này); không dùng nữa thì bấm Ẩn.</p>`;
+}
+async function saveDepts(msg){
+  S.depts=DEPT_ALL.map(([n,off])=>({n,off:!!off}));
+  try{await fbDb.ref('settings/depts').set(S.depts)}catch(e){toast('Không lưu được: '+(e.message||e));return}
+  applyDepts();$('#dpBox').innerHTML=deptBoxHTML();const sd=$('#s_dp');if(sd){const v=sd.value;sd.innerHTML=deptOptions(false,v)}toast(msg);
+}
+function dpAdd(){
+  const n=($('#dp_n').value||'').replace(/\s+/g,' ').trim();
+  if(!n)return toast('Nhập tên bộ phận');
+  if(n.length>30)return toast('Tên tối đa 30 ký tự');
+  const low=n.toLowerCase();
+  if(DEPTS_NB.some(x=>x.toLowerCase()===low)||low==='khoán phòng')return alert('"'+n+'" là bộ phận có sẵn của hệ thống, không cần thêm.');
+  const dup=DEPT_ALL.find(x=>x[0].toLowerCase()===low);
+  if(dup){if(dup[1]){dup[1]=false;return saveDepts('Bộ phận '+dup[0]+' đã có sẵn, đã hiện lại')}return toast('Bộ phận '+dup[0]+' đã có')}
+  if(DEPTS_TV.length>=20)return alert('Tối đa 20 bộ phận đang dùng. Ẩn bớt bộ phận không dùng rồi thêm.');
+  DEPT_ALL.push([n,false]);saveDepts('Đã thêm bộ phận '+n);
+}
+function dpToggle(i){
+  const x=DEPT_ALL[+i];if(!x)return;
+  if(!x[1]&&DEPTS_TV.length<=1)return alert('Phải còn ít nhất 1 bộ phận đang dùng.');
+  if(!x[1]&&normDept(S.defaultDept)===x[0])return alert('Bộ phận này đang là Bộ phận mặc định. Đổi Bộ phận mặc định, bấm Lưu cài đặt rồi mới ẩn.');
+  x[1]=!x[1];saveDepts((x[1]?'Đã ẩn bộ phận ':'Đã hiện lại bộ phận ')+x[0]);
 }
 function shiftBoxHTML(){
   return `<div class="sectionT" style="margin:12px 0 6px">Danh sách ca nhân viên chọn khi check in</div>
@@ -2035,7 +2073,7 @@ const ACTS={
   kquick(d){const [a,b]=quickRange(d.k==='lmonth'?'lmonth':'month');K={from:a,to:b,...readFilt('k')};tabKhoan()},
   khFilter(){K={from:$('#kf').value||mStart(),to:$('#kt').value||today(),...readFilt('k')};if(K.from>K.to)[K.from,K.to]=[K.to,K.from];tabKhoan()},
   khPrint(){$('#printArea').innerHTML=khPrintHTML();setTimeout(()=>window.print(),200)},khPdf(){exportKhoanPdf()},khXlsx(){exportKhoan()},
-saveSet(){saveSettings()},shAdd(){shAdd()},shToggle(d){shToggle(d.k)},permSave(){savePerms()},usub(d){USUB=d.k;tabUsers()},ufilt(d){UFILT=d.k;tabUsers()},
+saveSet(){saveSettings()},shAdd(){shAdd()},dpAdd(){dpAdd()},dpToggle(d){dpToggle(d.i)},shToggle(d){shToggle(d.k)},permSave(){savePerms()},usub(d){USUB=d.k;tabUsers()},ufilt(d){UFILT=d.k;tabUsers()},
   async geoHere(){const i=$('#s_ginfo');i.textContent='Đang lấy vị trí…';try{const g=await getPos();$('#s_glat').value=g.lat;$('#s_glng').value=g.lng;i.textContent='Đã lấy (sai số ±'+g.acc+' m). Bấm Lưu cài đặt.'}catch(e){i.textContent='Không lấy được vị trí, hãy cho phép trình duyệt dùng vị trí.'}},backup(){backup()},wipe(){wipe()},demo(){makeDemo()},rmDemo(){removeDemo()},bulkUser(){bulkModal()}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const f=ACTS[b.dataset.act];if(f){e.preventDefault();f(b.dataset,b)}});
