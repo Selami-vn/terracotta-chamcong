@@ -1558,7 +1558,16 @@ function printPayroll(){$('#printArea').innerHTML=payrollHTML(LASTPAY);setTimeou
 function download(name,content,type){const b=content instanceof Blob?content:new Blob([content],{type});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 
 /* ---- Tab Nhân sự ---- */
-let USUB='tv',UFILT='all';
+let USUB='tv',UFILT='all',USEARCH='';
+/* Tìm nhân sự theo tên hoặc SĐT: không phân biệt dấu, hoa thường; lọc ngay khi gõ, giữ nguyên khi đổi tab Thời vụ/Làm khoán/Nội bộ */
+const uKey=u=>(unaccent(u.name).toLowerCase()+' '+String(u.phone||'').replace(/\D/g,'')).replace(/"/g,'');
+function applyUSearch(){
+  const q=unaccent(USEARCH).toLowerCase().trim(),qd=q.replace(/\D/g,''),box=$('#tabBody');if(!box)return;
+  const hit=k=>!q||q.split(/\s+/).every(w=>k.includes(w))||(qd.length>=3&&k.includes(qd));
+  let n=0;box.querySelectorAll('[data-q]').forEach(e=>{const ok=hit(e.dataset.q);e.hidden=!ok;if(ok&&e.tagName==='TR')n++});
+  box.querySelectorAll('.unone').forEach(e=>e.hidden=!q||n>0);
+  const c=$('#usqn');if(c)c.textContent=q?`${n} kết quả`:'';
+}
 async function tabUsers(){
   const {users,shifts}=await loadAll();
   const openIds=new Set(shifts.filter(s=>!s.outAt).map(s=>s.userId));
@@ -1572,13 +1581,15 @@ async function tabUsers(){
   const ph=u=>u.phone?`<b>${fmtPhone(u.phone)}</b>`:'<span class="tag warn">Thiếu SĐT</span>';
   const editB=u=>CAN.editUser(u)?`<button class="btn ghost sm" data-act="editUser" data-id="${u.id}">Sửa</button>`:'';
   const histB=u=>CAN.viewAtt()?`<button class="btn ghost sm" data-act="userHist" data-id="${u.id}">Chấm công</button>`:'';
-  const rowTV=u=>`<tr><td>${who(u)}</td><td class="nw">${ph(u)}</td><td>${esc(u.dept||'')}</td><td class="nw">${typeLabel(u.type)}</td><td class="r nw">${money(u.rate)}${isKH(u)?'<span class="muted sm">/phòng</span>':''}</td>
+  const rowTV=u=>`<tr data-q="${uKey(u)}"><td>${who(u)}</td><td class="nw">${ph(u)}</td><td>${esc(u.dept||'')}</td><td class="nw">${typeLabel(u.type)}</td><td class="r nw">${money(u.rate)}${isKH(u)?'<span class="muted sm">/phòng</span>':''}</td>
       <td>${[u.stk,u.bank].filter(Boolean).map(esc).join(' · ')}</td><td>${st(u)}${u.photo?'':' <span class="tag warn">Thiếu ảnh gốc</span>'}</td><td class="nw">${editB(u)} ${histB(u)}</td></tr>`;
-  const rowNB=u=>`<tr><td>${who(u)}</td><td class="nw">${ph(u)}</td><td><span class="tag edit">${ROLE_SHORT[u.role]||u.role}</span></td><td>${esc(u.dept||'')}</td><td>${st(u)}</td><td class="nw">${editB(u)}</td></tr>`;
-  const card=u=>`<div class="mcard"><div class="mh"><img class="avatar" src="${avatar(u)}" alt=""><div><b>${esc(u.name)}</b><div class="sm">${u.phone?'📱 '+fmtPhone(u.phone):'<span class="tag warn">Thiếu SĐT</span>'}</div></div><div class="sp"></div>${st(u)}</div>
+  const rowNB=u=>`<tr data-q="${uKey(u)}"><td>${who(u)}</td><td class="nw">${ph(u)}</td><td><span class="tag edit">${ROLE_SHORT[u.role]||u.role}</span></td><td>${esc(u.dept||'')}</td><td>${st(u)}</td><td class="nw">${editB(u)}</td></tr>`;
+  const card=u=>`<div class="mcard" data-q="${uKey(u)}"><div class="mh"><img class="avatar" src="${avatar(u)}" alt=""><div><b>${esc(u.name)}</b><div class="sm">${u.phone?'📱 '+fmtPhone(u.phone):'<span class="tag warn">Thiếu SĐT</span>'}</div></div><div class="sp"></div>${st(u)}</div>
     <div class="mf">${isMgr(u)?`<span class="tag edit">${ROLE_SHORT[u.role]||u.role}</span>${u.dept?'<span class="muted sm">'+esc(u.dept)+'</span>':''}`:`<span>${esc(u.dept||'')}</span><span class="muted sm">· ${typeLabel(u.type)} · ${money(u.rate)}đ/${isKH(u)?'phòng':'giờ'}</span>`}${u.photo||isMgr(u)?'':'<span class="tag warn">Thiếu ảnh gốc</span>'}</div>
     ${u.stk&&!isMgr(u)?`<div class="muted sm" style="margin-top:4px">🏦 ${esc(u.stk)} · ${esc(u.bank||'')}</div>`:''}
     <div class="mf"><div class="sp"></div>${isMgr(u)?'':histB(u)}${editB(u)}</div></div>`;
+  const srch=`<div class="row" style="gap:8px;flex-wrap:nowrap"><input id="usq" type="search" placeholder="🔍 Tìm tên hoặc SĐT nhân sự…" value="${esc(USEARCH)}" autocomplete="off" style="max-width:280px"><span class="muted sm nw" id="usqn"></span></div>`;
+  const none=n=>`<tr class="unone" hidden><td colspan="${n}" class="muted" style="text-align:center;padding:16px">Không tìm thấy nhân sự phù hợp.</td></tr>`;
   const sub=`<div class="usub">${[['tv',`Thời vụ (${tvN})`],['kh',`Làm khoán (${khAll.length})`],['nb',`Nội bộ (${mgrs.length})`]].map(([k,l])=>`<button class="btn sm ${USUB===k?'':'ghost'}" data-act="usub" data-k="${k}">${l}</button>`).join('')}</div>`;
   const empty=(n,t)=>`<tr><td colspan="${n}" class="muted" style="text-align:center;padding:16px">${t}</td></tr>`;
   let body;
@@ -1588,16 +1599,17 @@ async function tabUsers(){
         <div class="sp"></div>${ownDept()?'':`<span class="muted sm" title="Tính cả tài khoản nội bộ. Tài khoản đã khoá không tính." style="white-space:nowrap">Tài khoản hoạt động: <b style="color:${activeCount(users)>=MAX_ACC?'#c0392b':'inherit'}">${activeCount(users)}/${MAX_ACC}</b></span>`}${CAN.addUser()?'<button class="btn ghost" data-act="bulkUser">⇪ Thêm hàng loạt</button><button class="btn" data-act="addUser">+ Thêm nhân sự'+(USUB==='kh'?' khoán':'')+'</button>':''}</div>${USUB==='kh'?'<p class="muted sm" style="margin:-4px 0 10px">Nhân sự làm khoán check in/out bao nhiêu giờ cũng được, báo lại phòng đã dọn. Lương tính theo số phòng đã được xác nhận (xem ở Bảng lương → Khoán phòng).</p>':''}
       <div class="mlist mob-only">${staff.map(card).join('')||`<p class="muted" style="text-align:center">${msg}</p>`}</div>
       <div class="scroll desk-only"><table class="tbl"><thead><tr><th>Họ tên</th><th>SĐT đăng nhập</th><th>Bộ phận</th><th>Loại</th><th class="r">${USUB==='kh'?'Tiền công/phòng':'Tiền công/giờ'}</th><th>STK · Ngân hàng</th><th>Trạng thái</th><th></th></tr></thead>
-        <tbody>${staff.map(rowTV).join('')||empty(8,msg)}</tbody></table></div>
+        <tbody>${staff.map(rowTV).join('')||empty(8,msg)}${none(8)}</tbody></table></div>
       <p class="muted sm">Mật khẩu được mã hoá một chiều nên không ai xem lại được. Nhân viên quên mật khẩu thì bấm <b>Sửa → Tạo mật khẩu mới</b> rồi báo lại cho họ. Ảnh gốc hồ sơ dùng để đối chiếu khuôn mặt với ảnh check in/out.</p>`;
   }else{
     body=`<div class="row" style="margin:12px 0"><span class="muted sm">Trưởng bộ phận, Kế toán, Nhân sự và các tài khoản quản lý khác</span><div class="sp"></div>${CAN.manageRoles()?'<button class="btn" data-act="addMgr">+ Thêm tài khoản nội bộ</button>':''}</div>
       <div class="mlist mob-only">${mgrs.map(card).join('')}</div>
       <div class="scroll desk-only"><table class="tbl"><thead><tr><th>Họ tên</th><th>SĐT đăng nhập</th><th>Vị trí</th><th>Bộ phận</th><th>Trạng thái</th><th></th></tr></thead>
-        <tbody>${mgrs.map(rowNB).join('')||empty(6,'Chưa có tài khoản nội bộ.')}</tbody></table></div>
+        <tbody>${mgrs.map(rowNB).join('')||empty(6,'Chưa có tài khoản nội bộ.')}${none(6)}</tbody></table></div>
       <div class="card" style="margin-top:14px" id="permCard"></div>`;
   }
-  $('#tabBody').innerHTML=`<div style="margin-top:14px">${sub}</div>${body}`;
+  $('#tabBody').innerHTML=`<div class="row" style="margin-top:14px;gap:10px">${sub}<div class="sp"></div>${srch}</div>${body}`;
+  const qi=$('#usq');qi.oninput=()=>{USEARCH=qi.value;applyUSearch()};applyUSearch();
   if(USUB==='nb')renderPerms();
 }
 /* ---- Phân quyền theo vị trí: Xem / Thêm / Sửa (chỉ Trưởng BP Kế toán được tick) ---- */
