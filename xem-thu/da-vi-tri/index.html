@@ -105,7 +105,7 @@ input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);
 input:focus,select:focus,textarea:focus{border-color:var(--orange);box-shadow:0 0 0 3px #f05f2222}
 label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
-.modecard{gap:10px}.modecard>*{min-width:0}.modecard [hidden],#mgrDept[hidden],#emWrap[hidden],#esch[hidden],.so[hidden]{display:none!important}
+.modecard{gap:10px}.mode-select{display:flex;gap:18px;flex-wrap:wrap;margin:7px 0 9px}.mode-select label{margin:0;color:var(--ink);font-weight:700;display:flex;gap:7px;align-items:center}.mode-details{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.mode-details.both{grid-template-columns:repeat(2,minmax(0,1fr))}.mode-details[hidden],.mode-details>[hidden]{display:none!important}.mode-details:not(.both) .mode-detail-title{display:none}.mode-detail-title{font-weight:700;margin:0 0 6px}.modecard>*{min-width:0}.modecard [hidden],#mgrDept[hidden],#emWrap[hidden],#esch[hidden],.so[hidden]{display:none!important}
 @media(max-width:560px){.grid2{grid-template-columns:1fr}.grid2.modecard{grid-template-columns:1fr 1fr}.modecard .card{padding:8px!important}.modecard select{font-size:14px}}
 
 /* header */
@@ -1899,14 +1899,15 @@ async function editUser(id,asMgr,preType){
     </div>
     <div class="so" style="margin-top:12px">
       <label>Hình thức làm việc *</label>
-      <div class="grid2 modecard">
-        <div class="card" style="padding:12px"><label class="row" style="margin:0;color:var(--ink);font-weight:700"><input id="uhour" type="checkbox" style="width:auto" ${hour||isMgr(u)?'checked':''}> Thời vụ / thực tập</label>
-          <div id="hourFields"><label>Loại</label><select id="ut"><option value="TV" ${hour?.type!=='TT'?'selected':''}>Thời vụ</option><option value="TT" ${hour?.type==='TT'?'selected':''}>Thực tập</option></select>
-          <label>Bộ phận · tiền công/giờ (đ)</label>${assignmentHTML('hour')}<div class="muted sm" style="margin-top:8px">Tích bộ phận, sửa đơn giá nếu cần.</div></div>
+      <div class="mode-select">
+        <label><input id="uhour" type="checkbox" style="width:auto" ${hour||isMgr(u)?'checked':''}> Thời vụ / thực tập</label>
+        <label><input id="uroom" type="checkbox" style="width:auto" ${room?'checked':''}> Làm khoán</label>
+      </div>
+      <div class="modecard mode-details" id="modeDetails">
+        <div class="card" id="hourFields" style="padding:12px"><div class="mode-detail-title">Thời vụ / thực tập</div><label>Loại</label><select id="ut"><option value="TV" ${hour?.type!=='TT'?'selected':''}>Thời vụ</option><option value="TT" ${hour?.type==='TT'?'selected':''}>Thực tập</option></select>
+          <label>Bộ phận · tiền công/giờ (đ)</label>${assignmentHTML('hour')}<div class="muted sm" style="margin-top:8px">Tích bộ phận, sửa đơn giá nếu cần.</div>
         </div>
-        <div class="card" style="padding:12px"><label class="row" style="margin:0;color:var(--ink);font-weight:700"><input id="uroom" type="checkbox" style="width:auto" ${room?'checked':''}> Làm khoán</label>
-          <div id="roomFields"><label>Bộ phận · tiền công/phòng (đ)</label>${assignmentHTML('room')}<div class="muted sm" style="margin-top:8px">Tích bộ phận, sửa đơn giá nếu cần.</div></div>
-        </div>
+        <div class="card" id="roomFields" style="padding:12px"><div class="mode-detail-title">Làm khoán</div><label>Bộ phận · tiền công/phòng (đ)</label>${assignmentHTML('room')}<div class="muted sm" style="margin-top:8px">Tích bộ phận, sửa đơn giá nếu cần.</div></div>
       </div>
     </div>
     <div class="grid2">
@@ -1918,7 +1919,7 @@ async function editUser(id,asMgr,preType){
     <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="ua" style="width:auto" ${u.active!==false?'checked':''}> Đang hoạt động (bỏ chọn để khoá đăng nhập)</label>
     <div class="err" id="uerr"></div>
     <div class="row" style="justify-content:flex-end">${id&&id!==ME.id?'<button class="btn danger" id="udel">Xoá tài khoản</button><div class="sp"></div>':''}<button class="btn ghost" data-x="close">Huỷ</button><button class="btn" id="usave">Lưu</button></div>`);
-  const sync=()=>{const mg=$('#ur',m).value!=='staff';m.querySelectorAll('.so').forEach(e=>e.hidden=mg);$('#mgrDept',m).hidden=!mg;const cur=$('#ud',m).value||u.dept||'';$('#ud',m).innerHTML=deptOptions(mg,cur);$('#hourFields',m).hidden=!$('#uhour',m).checked;$('#roomFields',m).hidden=!$('#uroom',m).checked};
+  const sync=()=>{const mg=$('#ur',m).value!=='staff';m.querySelectorAll('.so').forEach(e=>e.hidden=mg);$('#mgrDept',m).hidden=!mg;const cur=$('#ud',m).value||u.dept||'';$('#ud',m).innerHTML=deptOptions(mg,cur);const h=$('#uhour',m).checked,r=$('#uroom',m).checked;$('#hourFields',m).hidden=!h;$('#roomFields',m).hidden=!r;$('#modeDetails',m).classList.toggle('both',h&&r);$('#modeDetails',m).hidden=!h&&!r};
   $('#uhour',m).onchange=sync;$('#uroom',m).onchange=sync;
   m.querySelectorAll('.apick').forEach(c=>c.onchange=()=>{c.closest('.rate-assign').querySelector('.arate').disabled=!c.checked});
   $('#ur',m).onchange=sync;sync();
