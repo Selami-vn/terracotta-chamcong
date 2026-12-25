@@ -1348,11 +1348,13 @@ async function computePayroll(from,to,userId,dept){
   const map={};
   shifts.filter(s=>s.outAt&&!s.kh&&inRange(s.inAt,from,to)&&(!userId||s.userId===userId)&&(!dept||shiftDept(s,U[s.userId])===dept)).sort((a,b)=>a.inAt.localeCompare(b.inAt)).forEach(s=>{
     const u=U[s.userId];if(!u)return;
-    const r=map[u.id]=map[u.id]||{u:{...u,dept:shiftDept(s,u),type:workModes(u).hour?.type||u.type},hours:0,money:0,rates:new Set(),det:[]};
-    const h=shiftHours(s);r.hours+=h;r.money+=shiftMoney(s);r.rates.add(+s.rate||0);
+    const r=map[u.id]=map[u.id]||{u:{...u,dept:shiftDept(s,u),type:workModes(u).hour?.type||u.type},hours:0,money:0,rates:new Set(),workedRates:new Set(),det:[]};
+    const h=shiftHours(s);r.hours+=h;r.money+=shiftMoney(s);const rate=+s.rate||0;r.rates.add(rate);if(h>0)r.workedRates.add(rate);
     r.det.push(`${dm(s.inAt)}${s.sk?' ca '+shiftLabel(s.sk):''}: ${hm(effIn(s))}–${hm(effOut(s))}${isCapped(s)?'*':''} (${fmtHM(shiftMinutes(s))})`);if(isCapped(s))r.capped=true;
   });
   const rows=Object.values(map).sort((a,b)=>a.u.name.localeCompare(b.u.name,'vi'));
+  // Ca 0 giờ vẫn hiện lịch sử nhưng không làm sai đơn giá của các ca tính lương.
+  for(const r of rows)if(r.workedRates.size)r.rates=r.workedRates;
   return {rows,from,to,range:from===to?ymdToDmy(from):ymdToDmy(from)+'-'+ymdToDmy(to),
     hours:rows.reduce((a,r)=>a+r.hours,0),money:rows.reduce((a,r)=>a+r.money,0)};
 }
