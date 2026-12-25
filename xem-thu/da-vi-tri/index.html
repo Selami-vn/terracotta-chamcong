@@ -2372,7 +2372,7 @@ async function pvMain(){
   const PV_VER='20261226-preserve-ui-v2';if(window.__LS.getItem('tc_multi2_ver')!==PV_VER){['tc_multi2_db','tc_multi2_accounts'].forEach(k=>window.__LS.removeItem(k));try{Object.keys(localStorage).filter(k=>k.startsWith('tc_multi2_cur_')).forEach(k=>window.__LS.removeItem(k))}catch(e){}window.__LS.setItem('tc_multi2_ver',PV_VER)}
   await previewBoot();try{await fbAuth.signOut()}catch(e){}
   const cur={web:'ketoan',app:'multi'};
-  const frame=(side)=>{const f=document.createElement('iframe');f.className='pvs-frame';f.src=location.pathname+'#pv-'+cur[side]+'-'+Date.now();return f};
+  const frame=(side)=>{const f=document.createElement('iframe');f.className='pvs-frame';f.src=location.pathname+(location.search||'?v=20261226-4')+'#pv-'+cur[side]+'-'+Date.now();return f};
   const roles=(side,list)=>list.map(k=>`<button class="${cur[side]===k?'on':''}" data-side="${side}" data-r="${k}">${PV_ROLES[k][0]}</button>`).join('');
   document.getElementById('app').innerHTML=`<div class="pvs-head"><span>🧪 BẢN XEM THỬ · dữ liệu mẫu, không đụng dữ liệu thật · không cần đăng nhập</span><span style="flex:1"></span><label style="color:white;margin:0">Giờ thử nghiệm <input id="pvtime" aria-label="Giờ thử nghiệm" type="time" style="width:110px;padding:4px 6px;margin-left:5px" value="07:00"></label><button id="pvreset">Làm lại dữ liệu mẫu</button></div>
     <div class="pvs-wrap"><div class="pvs-col web"><h3>💻 Giao diện web (máy tính)</h3><div class="pvs-roles" id="r-web"></div><div id="f-web"></div><div class="pvs-note">Bấm ↻ ở vai đang chọn để tải lại khi bên điện thoại vừa báo phòng.</div></div>
