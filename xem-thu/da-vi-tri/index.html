@@ -296,8 +296,8 @@ html{scroll-padding-bottom:110px}
   .sheet.hk{font-size:11px}.sheet.hk h2{font-size:17px}.sheet.hk table{width:100%;table-layout:auto}.sheet.hk th,.sheet.hk td{padding:3px 4px}.sheet.hk td.det{font-size:9.5px;line-height:1.3}.sheet.hk .hd img{height:40px}.sign4 .sp4{height:55px}
 }
 /* Only added fields, same original typography and spacing */
-.dprow.dprate{grid-template-columns:minmax(70px,1fr) minmax(130px,1.55fr) auto auto;gap:5px;padding:6px}
-.dprate .dpfields{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.dprow.dprate{grid-template-columns:minmax(65px,1fr) minmax(190px,2.2fr) auto auto;gap:5px;padding:6px}
+.dprate .dpfields{display:grid;grid-template-columns:1fr 1fr;gap:6px}.dprate .dpfields>div{display:flex;align-items:center;gap:3px;min-width:0}.dprate .dpfields label{white-space:nowrap;font-size:11px;flex-shrink:0}.dprate input[type=number]{appearance:textfield;-moz-appearance:textfield}.dprate input::-webkit-inner-spin-button,.dprate input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .dprate input{min-width:0;padding:6px 5px;font-size:13px;width:100%}
 .dprate .tag{font-size:11px}.dprate .btn{padding:5px 6px;font-size:12px}
 .shrow .shscope{max-width:132px;padding:5px 6px;font-size:12px}
@@ -1850,7 +1850,7 @@ async function savePerms(){
 const BASE_DEPTS=['Nhà hàng','Buồng phòng','Bếp','Bảo trì'],DEPTS_NB=['Kế toán','Nhân sự','Văn phòng'];
 const DEMO_RATES={'Nhà hàng':{hour:40000},'Buồng phòng':{hour:45000,room:100000},'Bếp':{hour:40000},'Bảo trì':{hour:45000}};
 const deptRate=(d,k)=>{const x=DEPT_ALL.find(a=>a[0]===d);return x?.[2]?.[k]};
-const dpDefault=(d,k)=>deptRate(d,k)??(k==='hour'?S.defaultRate:100000);
+const dpDefault=(d,k)=>deptRate(d,k)??'';
 
 /* Bộ phận thời vụ: mặc định ở trên; khách tự thêm / ẩn ở Cài đặt (lưu settings/depts).
    Không đổi tên, không xoá (nhân sự đã gắn tên bộ phận), chỉ ẩn khỏi danh sách chọn khi tạo/sửa nhân sự. */
@@ -1880,13 +1880,13 @@ function limitBox(extra){modal(`<div style="text-align:center;padding:6px 4px 2p
 async function editUser(id,asMgr,preType){
   const all0=await DB.all('users');
   if(!id&&activeCount(all0)>=MAX_ACC)return limitBox();
-  const u=id?all0.find(x=>x.id===id):(asMgr?{role:'hr',active:true,dept:'Văn phòng'}:(preType==='KH'?{role:'staff',active:true,dept:'Buồng phòng',rate:dpDefault('Buồng phòng','room'),bank:S.defaultBank,type:'KH'}:{role:'staff',active:true,dept:S.defaultDept,rate:dpDefault(S.defaultDept,'hour'),bank:S.defaultBank,type:'TV'}));
+  const u=id?all0.find(x=>x.id===id):(asMgr?{role:'hr',active:true,dept:'Văn phòng'}:(preType==='KH'?{role:'staff',active:true,dept:'',rate:0,bank:'',type:'KH'}:{role:'staff',active:true,dept:'',rate:0,bank:'',type:'TV'}));
   if(!u)return;
   if(id?!CAN.editUser(u):!(asMgr?CAN.manageRoles():CAN.addUser()))return alert('Bạn không có quyền '+(id?'sửa':'thêm')+' tài khoản này.');
   let photo=u.photo||null;
   const modes=workModes(u),hour=modes.hour,room=modes.room;
-  const initial=assigned(u);
-  const assignmentHTML=(unit)=>{const depts=[...new Set([...DEPTS_TV,...initial.filter(a=>a.unit===unit).map(a=>a.dept)])].filter(d=>unit==='hour'||deptRate(d,unit)!=null||initial.some(a=>a.dept===d&&a.unit===unit));return depts.map(d=>{const a=initial.find(x=>x.dept===d&&x.unit===unit),v=a?.rate??dpDefault(d,unit),key=encodeURIComponent(d);return `<div class="rate-assign"><label><input class="apick" type="checkbox" data-unit="${unit}" data-dept="${esc(d)}" ${a?'checked':''}> ${esc(d)}</label><input class="arate" aria-label="Lương ${esc(d)} ${unit==='hour'?'theo giờ':'theo phòng'}" type="number" min="0" step="1000" value="${v}" ${a?'':'disabled'}></div>`}).join('')};
+  const initial=id?assigned(u):[];
+  const assignmentHTML=(unit)=>{const depts=[...new Set([...DEPTS_TV,...initial.filter(a=>a.unit===unit).map(a=>a.dept)])].filter(d=>unit==='hour'||d==='Buồng phòng'||initial.some(a=>a.dept===d&&a.unit===unit));return depts.map(d=>{const a=initial.find(x=>x.dept===d&&x.unit===unit),v=a?.rate??dpDefault(d,unit),key=encodeURIComponent(d);return `<div class="rate-assign"><label><input class="apick" type="checkbox" data-unit="${unit}" data-dept="${esc(d)}" ${a?'checked':''}> ${esc(d)}</label><input class="arate" aria-label="Lương ${esc(d)} ${unit==='hour'?'theo giờ':'theo phòng'}" type="number" min="0" step="1000" value="${v}" ${a?'':'disabled'}></div>`}).join('')};
   const roleOpts=CAN.manageRoles()?Object.entries(ROLES):[['staff',ROLES.staff]];
   const m=modal(`<h3>${id?'Sửa tài khoản':isMgr(u)?'Thêm tài khoản nội bộ':'Thêm nhân sự thời vụ'}</h3>
     <div class="row"><img id="uph" class="avatar" style="width:72px;height:72px" src="${photo||avatar(u)}" alt="">
@@ -1991,8 +1991,6 @@ async function tabSet(){
    </div>
    <div class="card"><div class="sectionT" style="margin-top:0">Quy tắc tính công</div>
     <label>Làm tròn số giờ mỗi ca (xuống)</label><select id="s_rd">${[[1,'Không làm tròn: tính theo phút thực tế (khuyên dùng)'],[15,'15 phút'],[30,'30 phút'],[60,'1 giờ']].map(([v,l])=>`<option value="${v}" ${+S.roundMin===v?'selected':''}>${l}</option>`).join('')}</select>
-    <label>Tiền công/giờ mặc định cho nhân sự mới (đ)</label><input id="s_rt" type="number" step="1000" value="${S.defaultRate}">
-    <div class="grid2"><div><label>Bộ phận mặc định</label><select id="s_dp">${deptOptions(false,S.defaultDept)}</select></div><div><label>Ngân hàng mặc định</label><input id="s_bk" value="${esc(S.defaultBank)}"></div></div>
     <div id="dpBox">${deptBoxHTML()}</div>
     <label style="display:flex;gap:8px;align-items:center;color:var(--ink);margin-top:14px"><input type="checkbox" id="s_cap" style="width:auto" ${S.capOn?'checked':''}> <b>Chỉ tính công trong khung ca</b> (vào sớm, về trễ không tính phần dư)</label>
     <div id="shBox">${shiftBoxHTML()}</div>
@@ -2020,8 +2018,8 @@ async function tabSet(){
 function deptBoxHTML(){
  const editable=CAN.deptRate(),top=isTop();
  return `<div class="sectionT" style="margin:12px 0 6px">Danh sách bộ phận</div>
- <div class="muted sm" style="margin-bottom:5px">Lương đề xuất (đ) · theo giờ / theo phòng. Bỏ trống đơn giá khoán nếu không áp dụng.</div>
- <div class="shlist">${DEPT_ALL.map(([n,off,r],i)=>`<div class="shrow dprow dprate ${off?'off':''}"><b>${esc(n)}</b><div class="dpfields"><div><label class="sm" style="margin:0">/ giờ</label><input aria-label="${esc(n)} lương đề xuất theo giờ" type="number" min="0" step="1000" data-dr="${i}" data-unit="hour" value="${r?.hour??''}" placeholder="—" ${editable?'':'disabled'}></div><div><label class="sm" style="margin:0">/ phòng</label><input aria-label="${esc(n)} lương đề xuất theo phòng" type="number" min="0" step="1000" data-dr="${i}" data-unit="room" value="${r?.room??''}" placeholder="—" ${editable?'':'disabled'}></div></div><span class="tag ${off?'':'ok'}">${off?'Đã ẩn':'Đang dùng'}</span>${top?`<button class="btn sm ghost" data-act="dpToggle" data-i="${i}">${off?'Hiện lại':'Ẩn'}</button>`:''}</div>`).join('')}</div>
+ <div class="muted sm" style="margin-bottom:5px">Lương đề xuất (đ) · Buồng phòng có thể tính theo giờ hoặc theo phòng.</div>
+ <div class="shlist">${DEPT_ALL.map(([n,off,r],i)=>`<div class="shrow dprow dprate ${off?'off':''}"><b>${esc(n)}</b><div class="dpfields"><div><input aria-label="${esc(n)} lương đề xuất theo giờ" type="number" min="0" step="1000" data-dr="${i}" data-unit="hour" value="${r?.hour??''}" placeholder="—" ${editable?'':'disabled'}><label class="sm" style="margin:0">/ giờ</label></div>${n==='Buồng phòng'?'<div><input aria-label="Buồng phòng lương đề xuất theo phòng" type="number" min="0" step="1000" data-dr="'+i+'" data-unit="room" value="'+(r?.room??'')+'" placeholder="—" '+(editable?'':'disabled')+'><label class="sm" style="margin:0">/ phòng</label></div>':''}</div><span class="tag ${off?'':'ok'}">${off?'Đã ẩn':'Đang dùng'}</span>${top?`<button class="btn sm ghost" data-act="dpToggle" data-i="${i}">${off?'Hiện lại':'Ẩn'}</button>`:''}</div>`).join('')}</div>
  ${editable?`<div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn ghost sm" data-act="dpSaveRate">Lưu lương đề xuất</button></div>`:''}
  ${top?`<div class="row" style="gap:8px;align-items:flex-end;margin-top:8px"><div style="flex:1"><label>Tên bộ phận mới</label><input id="dp_n" maxlength="30" placeholder="VD: DVKH"></div><button class="btn" data-act="dpAdd">+ Thêm bộ phận</button></div>`:''}
  <p class="muted sm" style="margin:6px 0">Lương đề xuất chỉ gợi ý khi gán bộ phận cho nhân sự; hồ sơ và các ca đã lưu không đổi. Bộ phận đã thêm không đổi tên, không xoá được; không dùng nữa thì bấm Ẩn.</p>`;
@@ -2055,7 +2053,6 @@ function dpToggle(i){
   if(!isTop()||!readDeptRates())return;
   const x=DEPT_ALL[+i];if(!x)return;
   if(!x[1]&&DEPTS_TV.length<=1)return alert('Phải còn ít nhất 1 bộ phận đang dùng.');
-  if(!x[1]&&normDept(S.defaultDept)===x[0])return alert('Bộ phận này đang là Bộ phận mặc định. Đổi Bộ phận mặc định, bấm Lưu cài đặt rồi mới ẩn.');
   x[1]=!x[1];saveDepts((x[1]?'Đã ẩn bộ phận ':'Đã hiện lại bộ phận ')+x[0]);
 }
 function shiftBoxHTML(){
@@ -2087,8 +2084,8 @@ function shToggle(k){
 async function saveSettings(){
   if(!isTop()||!readDeptRates())return;S.depts=DEPT_ALL.map(([n,off,rates])=>({n,off,rates:rates||{}}));
   const v=s=>$(s).value.trim();
-  Object.assign(S,{company:v('#s_co'),addr1:v('#s_a1'),addr2:v('#s_a2'),title:v('#s_ti'),roundMin:+$('#s_rd').value,defaultRate:+$('#s_rt').value||0,
-    defaultDept:v('#s_dp'),defaultBank:v('#s_bk'),maxShiftHours:+$('#s_mx').value||14,geoOn:$('#s_geo').checked,geoMode:$('#s_gm').value,geoLat:+$('#s_glat').value||S.geoLat,geoLng:+$('#s_glng').value||S.geoLng,geoRadius:+$('#s_grad').value||500,capOn:$('#s_cap').checked,cap1:$('#s_c1').value||'14:00',cap2:$('#s_c2').value||'22:00',shiftSplit:$('#s_sp').value||'12:00',signerNames:S.signers.map((_,i)=>v('#s_sn'+i))});
+  Object.assign(S,{company:v('#s_co'),addr1:v('#s_a1'),addr2:v('#s_a2'),title:v('#s_ti'),roundMin:+$('#s_rd').value,
+    maxShiftHours:+$('#s_mx').value||14,geoOn:$('#s_geo').checked,geoMode:$('#s_gm').value,geoLat:+$('#s_glat').value||S.geoLat,geoLng:+$('#s_glng').value||S.geoLng,geoRadius:+$('#s_grad').value||500,capOn:$('#s_cap').checked,cap1:$('#s_c1').value||'14:00',cap2:$('#s_c2').value||'22:00',shiftSplit:$('#s_sp').value||'12:00',signerNames:S.signers.map((_,i)=>v('#s_sn'+i))});
   await DB.put('kv',S);toast('Đã lưu cài đặt');renderAdmin();
 }
 async function backup(){
@@ -2235,8 +2232,11 @@ async function bulkPreview(m){
   const taken=new Set(all.map(u=>u.username)),phones=new Set(all.map(u=>normPhone(u.phone)).filter(Boolean)),out=[];
   for(const r of rows){
     const [name,phone,dept,rate,type,stk,bank,pw]=r;const it={name:(name||'').trim(),err:'',phone:excelPhone(phone)};
-    it.dept=normDept(dept||S.defaultDept);it.rate=+String(rate||'').replace(/[^\d]/g,'')||+S.defaultRate;
-    it.type=/^tt|thực tập|thuc tap/i.test(type||'')?'TT':/^kh|khoán|khoan/i.test(type||'')?'KH':'TV';it.stk=(stk||'').replace(/\s/g,'');it.bank=bank||S.defaultBank;
+    it.dept=normDept(dept);
+    it.type=/^tt|thực tập|thuc tap/i.test(type||'')?'TT':/^kh|khoán|khoan/i.test(type||'')?'KH':'TV';it.stk=(stk||'').replace(/\s/g,'');it.bank=bank||'';
+    if(it.type==='KH'&&it.dept==='Khoán phòng')it.dept='Buồng phòng';
+    const raw=String(rate??'').trim();const proposed=dpDefault(it.dept,it.type==='KH'?'room':'hour');it.rate=raw!==''?+raw.replace(/[^\d]/g,''):proposed===''?null:+proposed;
+    if(!DEPTS_TV.includes(it.dept))it.err='Chọn bộ phận đang dùng';else if(it.type==='KH'&&it.dept!=='Buồng phòng')it.err='Chỉ Buồng phòng tính theo phòng';else if(it.rate==null||!Number.isFinite(it.rate)||it.rate<0)it.err='Thiếu tiền công';
     if(!it.name)it.err='Thiếu họ tên';
     if(it.name){it.username=makeUsername(it.name,taken);if(!it.username)it.err='Họ tên không hợp lệ'}
     if(pw&&pw.length<6)it.err='Mật khẩu dưới 6 ký tự';
