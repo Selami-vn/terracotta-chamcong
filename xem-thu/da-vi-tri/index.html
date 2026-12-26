@@ -1050,7 +1050,7 @@ async function staffCheckWork(kind,mode){
   const kh=kind==='out'?!!open.kh:a.unit==='room';
   let sk=null,rooms=null;
   if(kind==='in'){sk=await pickShift(a);if(!sk)return}
-  if(kind==='out'&&new Date()<=new Date(open.inAt))return toast('Giờ ra phải sau giờ vào. Đổi giờ thử nghiệm.');
+  if(kind==='out'&&new Date()<=new Date(open.inAt)){if(!await chooseDemoCheckoutTime(open))return;if(new Date()<=new Date(open.inAt))return toast('Giờ ra phải sau giờ vào.')} 
   if(kind==='out'&&open.kh){rooms=await pickRooms(roomsOf(open),{title:'Báo phòng đã dọn trước khi check out',okText:'Tiếp tục chụp ảnh',confirmEmpty:'Bạn chưa chọn phòng nào. Vẫn check out?'});if(!rooms)return}
 
   const loc=await checkLocation();if(!loc.ok)return;
@@ -1061,6 +1061,28 @@ async function staffCheckWork(kind,mode){
     else{const s=await fbCheckOut(open,shot.img,loc.geo,rooms);toast('Đã check out lúc '+hm(s.outAt)+(open.kh?' · '+roomsOf(s).length+' phòng':' · '+fmtHM(shiftMinutes(s))))}
   }catch(x){alert('Chưa lưu được chấm công, kiểm tra mạng rồi chụp lại.\n('+(x.code||x.message||x)+')');return}
   STAB='home';renderStaff();
+}
+/* Demo clock only: prompt for a simulated checkout time when the clock is still at check-in. */
+function chooseDemoCheckoutTime(open){
+  const now=new Date(),started=new Date(open.inAt),info=shiftInfo(open);
+  const next=new Date(Math.max(now.getTime(),started.getTime())+60000);
+  const suggest=info.cap>started&&ymd(info.cap)===ymd(now)?info.cap:next;
+  return new Promise(res=>{
+    const m=modal(`<h3>Chọn giờ CHECK OUT thử nghiệm</h3>
+      <p>Giờ thử nghiệm hiện tại là <b>${hm(now)}</b>, chưa sau giờ check in <b>${hm(started)}</b>.</p>
+      <p class="muted sm">Chọn giờ ra để mô phỏng kết thúc ca. Hệ thống vẫn tính lương trong khung ca đã chọn.</p>
+      <label>Giờ ra thử nghiệm</label><input id="pvout" aria-label="Giờ ra thử nghiệm" type="time" value="${hm(suggest)}" style="color:var(--ink);background:#fff;color-scheme:light">
+      <div class="err" id="pvoutErr"></div>
+      <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn ghost" data-x="close">Huỷ</button><button class="btn green" id="pvoutOk">Tiếp tục chụp ảnh</button></div>`);
+    let done=false;const finish=v=>{if(done)return;done=true;obs.disconnect();res(v)};
+    const obs=new MutationObserver(()=>{if(!m.isConnected)finish(false)});obs.observe($('#modal-root'),{childList:true});
+    $('#pvoutOk',m).onclick=()=>{
+      const v=$('#pvout',m).value;
+      if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(v)||atTime(new Date(),v)<=started){$('#pvoutErr',m).textContent='Chọn giờ ra sau '+hm(started)+'.';return}
+      try{localStorage.setItem('tc_multi2_time',v)}catch(e){$('#pvoutErr',m).textContent='Không cập nhật được giờ thử nghiệm. Vui lòng thử lại.';return}
+      finish(true);m.close()
+    }
+  });
 }
 /* ---- Nhân viên gửi yêu cầu ---- */
 async function reqProfile(){
@@ -2372,15 +2394,15 @@ async function pvMain(){
   const PV_VER='20261226-preserve-ui-v2';if(window.__LS.getItem('tc_multi2_ver')!==PV_VER){['tc_multi2_db','tc_multi2_accounts'].forEach(k=>window.__LS.removeItem(k));try{Object.keys(localStorage).filter(k=>k.startsWith('tc_multi2_cur_')).forEach(k=>window.__LS.removeItem(k))}catch(e){}window.__LS.setItem('tc_multi2_ver',PV_VER)}
   await previewBoot();try{await fbAuth.signOut()}catch(e){}
   const cur={web:'ketoan',app:'multi'};
-  const frame=(side)=>{const f=document.createElement('iframe');f.className='pvs-frame';f.src=location.pathname+(location.search||'?v=20261226-4')+'#pv-'+cur[side]+'-'+Date.now();return f};
+  const frame=(side)=>{const f=document.createElement('iframe');f.className='pvs-frame';f.src=location.pathname+(location.search||'?v=20261226-5')+'#pv-'+cur[side]+'-'+Date.now();return f};
   const roles=(side,list)=>list.map(k=>`<button class="${cur[side]===k?'on':''}" data-side="${side}" data-r="${k}">${PV_ROLES[k][0]}</button>`).join('');
-  document.getElementById('app').innerHTML=`<div class="pvs-head"><span>🧪 BẢN XEM THỬ · dữ liệu mẫu, không đụng dữ liệu thật · không cần đăng nhập</span><span style="flex:1"></span><label style="color:white;margin:0">Giờ thử nghiệm <input id="pvtime" aria-label="Giờ thử nghiệm" type="time" style="width:110px;padding:4px 6px;margin-left:5px" value="07:00"></label><button id="pvreset">Làm lại dữ liệu mẫu</button></div>
+  document.getElementById('app').innerHTML=`<div class="pvs-head"><span>🧪 BẢN XEM THỬ · dữ liệu mẫu, không đụng dữ liệu thật · không cần đăng nhập</span><span style="flex:1"></span><label style="color:white;margin:0">Giờ thử nghiệm <input id="pvtime" aria-label="Giờ thử nghiệm" type="time" style="width:112px;padding:4px 6px;margin-left:5px;color:#302820;background:#fff;color-scheme:light;font-weight:600" value="07:00"></label><button id="pvreset">Làm lại dữ liệu mẫu</button></div>
     <div class="pvs-wrap"><div class="pvs-col web"><h3>💻 Giao diện web (máy tính)</h3><div class="pvs-roles" id="r-web"></div><div id="f-web"></div><div class="pvs-note">Bấm ↻ ở vai đang chọn để tải lại khi bên điện thoại vừa báo phòng.</div></div>
     <div class="pvs-col app"><h3>📱 App (điện thoại)</h3><div class="pvs-roles" id="r-app"></div><div id="f-app"></div></div></div>`;
   const draw=side=>{document.getElementById('r-'+side).innerHTML=roles(side,side==='web'?['ketoan','thu','nhansu','dat']:['multi','khoan','khoan2','thoivu','thu'])+`<button data-side="${side}" data-r="${cur[side]}" title="Tải lại">↻</button>`;
     const box=document.getElementById('f-'+side);box.innerHTML='';box.appendChild(frame(side));
     document.querySelectorAll('#r-'+side+' button').forEach(b=>b.onclick=()=>{cur[side]=b.dataset.r;draw(side)})};
-  draw('web');draw('app');const ti=document.getElementById('pvtime');ti.value=localStorage.getItem('tc_multi2_time')||'07:00';ti.onchange=()=>{if(ti.value)localStorage.setItem('tc_multi2_time',ti.value)};
+  draw('web');draw('app');const ti=document.getElementById('pvtime');ti.value=localStorage.getItem('tc_multi2_time')||'07:00';ti.onchange=()=>{if(ti.value)localStorage.setItem('tc_multi2_time',ti.value)};window.addEventListener('storage',e=>{if(e.key==='tc_multi2_time')ti.value=e.newValue||'07:00'});
   document.getElementById('pvreset').onclick=()=>{if(confirm('Làm lại dữ liệu mẫu?')){window.__LS.removeItem('tc_multi2_ver');window.__LS.removeItem('tc_multi2_time');location.reload()}};
 }
 
