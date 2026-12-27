@@ -916,7 +916,7 @@ const FIELD_LABEL={name:'Họ và tên',phone:'Số điện thoại',stk:'Số t
 function staffShell(body){
   const nav=[['home','⏱','Chấm công'],['pay','💰','Lương của tôi'],['me','👤','Hồ sơ']];
   return `<header class="mtop"><img src="${LOGO}" alt="Terracotta"><div class="sp"></div><div style="text-align:right;line-height:1.2"><div class="b">${esc(ME.name)}</div><div class="muted sm">${esc(ME.dept||'')}</div></div></header><div class="waves"></div>
-    <main class="wrap mbody">${body}</main>
+    <main class="wrap mbody">${STAB!=='home'?supportLink():''}${body}</main>
     <nav class="bnav">${nav.map(([k,i,l])=>`<button class="${STAB===k?'on':''}" data-act="stab" data-tab="${k}"><span class="ic">${i}</span>${l}</button>`).join('')}</nav>`;
 }
 async function renderStaff(){
@@ -930,7 +930,9 @@ async function renderStaff(){
   const open=mine.find(s=>!s.outAt);
   if(STAB==='home')TIMER=setInterval(()=>{const c=$('#clock');if(c)c.textContent=hms(new Date());const e=$('#elapsed');if(e&&open)e.textContent=dur(new Date()-new Date(open.inAt))},1000);
 }
-const reqTag=r=>r.status==='pending'?'<span class="tag open">Chờ duyệt</span>':r.status==='approved'?'<span class="tag ok">Đã duyệt</span>':'<span class="tag warn">Từ chối</span>';
+const reqTag=r=>r.status==='pending'?'<span class="tag open">'+(r.support?'Chờ hỗ trợ':'Chờ duyệt')+'</span>':r.status==='approved'?'<span class="tag ok">'+(r.support?'Đã xử lý':'Đã duyệt')+'</span>':'<span class="tag warn">Từ chối</span>';
+function supportLink(){return '<div class="row muted sm" style="justify-content:center;gap:6px;margin:10px 0 2px;flex-wrap:wrap"><span>Gặp lỗi hoặc chưa rõ thao tác?</span><button class="btn ghost sm" data-act="reqSupport">Báo lỗi / Cần hỗ trợ</button></div>'}
+function supportHistory(reqs){const rs=reqs.filter(r=>r.support);return rs.length?`<div class="sectionT">Báo lỗi / hỗ trợ gần đây</div>${rs.slice(0,3).map(r=>`<div class="scard"><div class="row"><b>${esc(r.category||'Khác')}</b><div class="sp"></div>${reqTag(r)}</div><div class="muted sm">Gửi ${hm(r.createdAt)} ${dmy(r.createdAt)}</div><div class="sm" style="overflow-wrap:anywhere">${esc(r.note||'')}</div>${r.decisionNote?`<div class="hint" style="margin-top:6px">Quản lý: ${esc(r.decisionNote)}</div>`:''}</div>`).join('')}`:''}
 function shiftCard(s,reqs,canReport){
   const pend=reqs.find(r=>r.type==='shift'&&r.shiftId===s.id&&r.status==='pending');
   return `<div class="scard"><div class="row" style="flex-wrap:nowrap">
@@ -958,6 +960,7 @@ function staffHome(mine,reqs){
       :`<div class="status off">Chưa vào ca</div><br><button class="btn green bigbtn" data-act="checkin">📸 Chụp ảnh CHECK IN</button>`}
 
       <div class="muted sm" style="margin-top:12px">${S.geoOn?'📍 Cần bật định vị và đang ở trong khu resort. ':''}Giờ vào/ra lấy đúng lúc chụp ảnh. Ảnh được lưu để quản lý đối chiếu khuôn mặt.</div>
+      ${supportLink()}
     </div>
     ${isDual(ME)?`<div class="stats" style="grid-template-columns:1fr 1fr"><div class="stat"><div class="k">Theo giờ hôm nay</div><div class="v">${money(tMoney)}đ</div><div class="muted sm">${fmtHM(tMin)}</div></div><div class="stat"><div class="k">Phòng đã báo hôm nay</div><div class="v">${mine.filter(s=>s.kh&&ymd(s.inAt)===today()).reduce((a,s)=>a+roomsOf(s).length,0)}</div></div></div>`:isKH(ME)?`<div class="stats" style="grid-template-columns:1fr 1fr"><div class="stat"><div class="k">Phòng đã báo hôm nay</div><div class="v">${mine.filter(s=>s.kh&&ymd(s.inAt)===today()).reduce((a,s)=>a+roomsOf(s).length,0)}</div></div>
       <div class="stat"><div class="k">Đơn giá</div><div class="v">${money(modeRate(ME,'room'))}đ/phòng</div></div></div>`
@@ -965,7 +968,8 @@ function staffHome(mine,reqs){
       <div class="stat"><div class="k">Tiền công hôm nay</div><div class="v">${money(tMoney)}đ</div></div></div>`}
     <div class="sectionT">Ca gần đây</div>
     ${mine.length?mine.slice(0,5).map(s=>shiftCard(s,reqs,true)).join(''):'<p class="muted">Chưa có ca làm nào. Bấm nút Check in khi bắt đầu ca.</p>'}
-    ${mine.length>5?'<button class="btn ghost" style="width:100%" data-act="stab" data-tab="pay">Xem tất cả trong Lương của tôi</button>':''}`;
+    ${mine.length>5?'<button class="btn ghost" style="width:100%" data-act="stab" data-tab="pay">Xem tất cả trong Lương của tôi</button>':''}
+    ${supportHistory(reqs)}`;
 }
 function staffPay(mine,reqs){
   const now=new Date();
@@ -1001,7 +1005,7 @@ function staffMe(reqs){
       :`<button class="btn" style="width:100%;margin-top:12px" data-act="reqProfile">✏️ Gửi yêu cầu chỉnh sửa thông tin</button>`}
     <p class="muted sm">Bạn đăng nhập bằng số điện thoại, đổi SĐT thì lần sau đăng nhập bằng số mới. Bộ phận, loại và tiền công do quản lý cập nhật. Họ tên, SĐT, tài khoản ngân hàng và ảnh hồ sơ bạn gửi yêu cầu, quản lý duyệt xong mới đổi.</p>
     <div class="row" style="margin-top:6px"><button class="btn ghost" style="flex:1" data-act="chpw">🔑 Đổi mật khẩu</button>${isStandalone()?'':'<button class="btn ghost" style="flex:1" data-act="install">📲 Cài app</button>'}<button class="btn ghost" style="flex:1" data-act="logout">Đăng xuất</button></div>
-    ${reqs.length?`<div class="sectionT">Yêu cầu đã gửi</div>${reqs.slice(0,10).map(r=>`<div class="scard"><div class="row"><b>${r.type==='shift'?'Sửa giờ ca '+(r.shiftDate?dm(r.shiftDate):''):'Sửa thông tin cá nhân'}</b><div class="sp"></div>${reqTag(r)}</div>
+    ${reqs.length?`<div class="sectionT">Yêu cầu đã gửi</div>${reqs.slice(0,10).map(r=>`<div class="scard"><div class="row"><b>${r.support?'Báo lỗi · '+esc(r.category||'Khác'):r.type==='shift'?'Sửa giờ ca '+(r.shiftDate?dm(r.shiftDate):''):'Sửa thông tin cá nhân'}</b><div class="sp"></div>${reqTag(r)}</div>
       <div class="muted sm">Gửi lúc ${hm(r.createdAt)} ${dmy(r.createdAt)}${r.decisionNote?' · Quản lý: '+esc(r.decisionNote):''}</div></div>`).join('')}`:''}`;
 }
 function pickAssignment(){
@@ -1059,7 +1063,7 @@ async function staffCheckWork(kind,mode){
   try{
     if(kind==='in'){const s=await fbCheckIn(shot.img,loc.geo,sk,kh,a);toast(kh?'Đã check in lúc '+hm(s.inAt)+'. Nhớ báo phòng đã dọn nhé!':'Đã check in ca '+shiftLabel(sk)+' lúc '+hm(s.inAt)+'. Chúc làm việc vui vẻ!')}
     else{const s=await fbCheckOut(open,shot.img,loc.geo,rooms);toast('Đã check out lúc '+hm(s.outAt)+(open.kh?' · '+roomsOf(s).length+' phòng':' · '+fmtHM(shiftMinutes(s))))}
-  }catch(x){alert('Chưa lưu được chấm công, kiểm tra mạng rồi chụp lại.\n('+(x.code||x.message||x)+')');return}
+  }catch(x){reportCheckError(kind);return}
   STAB='home';renderStaff();
 }
 /* Demo clock only: prompt for a simulated checkout time when the clock is still at check-in. */
@@ -1085,6 +1089,30 @@ function chooseDemoCheckoutTime(open){
   });
 }
 /* ---- Nhân viên gửi yêu cầu ---- */
+function reqSupport(category='',prefill=''){
+  const cats=['Check in','Check out','Chọn bộ phận / ca','Phòng khoán','Lương / giờ công','Không biết thao tác','Khác'];
+  const screen=({home:'Chấm công',pay:'Lương của tôi',me:'Hồ sơ'})[STAB]||'Chấm công';
+  const m=modal(`<h3>Báo lỗi / Cần hỗ trợ</h3><p class="muted sm">Gửi vấn đề bạn gặp cho quản lý Terracotta. Báo lỗi không tự sửa giờ công hoặc lương.</p>
+    <label for="supcat">Bạn gặp vấn đề ở đâu?</label><select id="supcat"><option value="">-- Chọn vấn đề --</option>${cats.map(c=>`<option ${c===category?'selected':''} value="${esc(c)}">${esc(c)}</option>`).join('')}</select>
+    <label for="supnote">Mô tả vấn đề *</label><textarea id="supnote" rows="4" maxlength="1000" placeholder="Ví dụ: Tôi bấm Check out nhưng không được.">${esc(prefill)}</textarea>
+    <p class="muted sm">Không nhập mật khẩu hoặc thông tin tài khoản ngân hàng. Xem phản hồi ở Chấm công hoặc Hồ sơ.</p>
+    <div class="err" id="superr" role="alert"></div><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn ghost" data-x="close">Huỷ</button><button class="btn green" id="supsend">Gửi báo lỗi</button></div>`);
+  const btn=$('#supsend',m),err=$('#superr',m);let busy=false;
+  btn.onclick=async()=>{if(busy)return;const category=$('#supcat',m).value,note=$('#supnote',m).value.trim();
+    if(!cats.includes(category)){err.textContent='Vui lòng chọn vấn đề.';return}
+    if(!note){err.textContent='Vui lòng mô tả vấn đề.';return}
+    busy=true;btn.disabled=true;err.textContent='';
+    try{await DB.put('requests',{id:uid(),userId:ME.id,type:'shift',support:true,category,note:note.slice(0,1000),screen,status:'pending',createdAt:new Date().toISOString()})}
+    catch(e){err.textContent='Chưa gửi được báo lỗi. Kiểm tra mạng rồi thử lại.';busy=false;btn.disabled=false;return}
+    m.close();toast('Đã gửi báo lỗi cho quản lý');renderStaff();
+  };
+}
+function reportCheckError(kind){
+  const cat=kind==='in'?'Check in':'Check out';
+  const m=modal('<h3>Chưa lưu được chấm công</h3><p>Kiểm tra kết nối mạng rồi thử lại. Nếu vẫn gặp lỗi, hãy gửi báo lỗi cho quản lý.</p><div class="row" style="justify-content:flex-end"><button class="btn ghost" data-x="close">Đóng</button><button class="btn green" id="reportNow">Báo lỗi ngay</button></div>');
+  $('#reportNow',m).onclick=()=>{m.close();reqSupport(cat,'Tôi chưa lưu được '+cat+'.')};
+}
+
 async function reqProfile(){
   let photo=null;
   const m=modal(`<h3>Yêu cầu chỉnh sửa thông tin</h3><p class="muted sm">Sửa ô cần đổi rồi bấm Gửi. Quản lý duyệt xong thông tin mới được cập nhật.</p>
@@ -1149,7 +1177,8 @@ async function tabReq(){
   reqs.sort((a,b)=>(a.status==='pending'?0:1)-(b.status==='pending'?0:1)||b.createdAt.localeCompare(a.createdAt));
   const pend=reqs.filter(r=>r.status==='pending');
   const card=r=>{const u=U[r.userId]||{name:'(đã xoá)'};let body='';
-    if(r.type==='profile'){
+    if(r.support){body='<div class="muted sm" style="margin-top:6px">Màn hình: '+esc(r.screen||'Chấm công')+' · Không thay đổi giờ công hoặc lương.</div>'}
+    else if(r.type==='profile'){
       body=`<table class="tbl" style="margin-top:8px"><thead><tr><th>Thông tin</th><th>Hiện tại</th><th>Đề nghị đổi thành</th></tr></thead><tbody>${Object.entries(r.changes).map(([k,c])=>`<tr><td>${FIELD_LABEL[k]||k}</td>
         <td>${k==='photo'?(c.from?`<img class="thumb" src="${c.from}" alt="">`:'<span class="muted">Chưa có</span>'):esc(c.from)||'<span class="muted">Trống</span>'}</td>
         <td>${k==='photo'?`<img class="thumb" src="${c.to}" alt="" style="width:80px;height:80px">`:'<b>'+esc(c.to)+'</b>'}</td></tr>`).join('')}</tbody></table>`;
@@ -1160,11 +1189,11 @@ async function tabReq(){
         <tr><td>Nhân viên đề nghị</td><td><b>${hm(r.proposed.inAt)} ${dm(r.proposed.inAt)}</b></td><td><b>${hm(r.proposed.outAt)} ${dm(r.proposed.outAt)}</b></td></tr></tbody></table>
         ${s?`<button class="btn ghost sm" style="margin-top:6px" data-act="viewShift" data-id="${s.id}">Xem ảnh ca này</button>`:'<span class="tag warn">Ca đã bị xoá</span>'}`;
     }
-    return `<div class="card" style="margin-bottom:12px"><div class="row"><img class="avatar" src="${avatar(u)}" alt=""><div><b>${esc(u.name)}</b> <span class="muted sm">· ${esc(u.dept||'')}</span><div class="muted sm">${r.type==='shift'?'Báo sai giờ ca '+dmy(r.shiftDate):'Sửa thông tin cá nhân'} · gửi ${hm(r.createdAt)} ${dmy(r.createdAt)}</div></div><div class="sp"></div>${reqTag(r)}</div>
+    return `<div class="card" style="margin-bottom:12px"><div class="row"><img class="avatar" src="${avatar(u)}" alt=""><div><b>${esc(u.name)}</b> <span class="muted sm">· ${esc(u.dept||'')}</span><div class="muted sm">${r.support?'Báo lỗi / Cần hỗ trợ · '+esc(r.category||'Khác'):r.type==='shift'?'Báo sai giờ ca '+dmy(r.shiftDate):'Sửa thông tin cá nhân'} · gửi ${hm(r.createdAt)} ${dmy(r.createdAt)}</div></div><div class="sp"></div>${reqTag(r)}</div>
       ${r.note?`<div class="sm" style="margin-top:8px">💬 ${esc(r.note)}</div>`:''}${body}
-      ${r.status==='pending'?(!CAN.decide(r)?'<div class="muted sm" style="margin-top:8px">Bạn chỉ được xem yêu cầu này.</div>':`<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn danger sm" data-act="reqReject" data-id="${r.id}">Từ chối</button><button class="btn green sm" data-act="reqApprove" data-id="${r.id}">✓ Duyệt</button></div>`)
-        :`<div class="muted sm" style="margin-top:8px">${r.status==='approved'?'Duyệt':'Từ chối'} bởi ${esc(r.decidedBy||'')} lúc ${hm(r.decidedAt)} ${dmy(r.decidedAt)}${r.decisionNote?' · '+esc(r.decisionNote):''}</div>`}</div>`};
-  const dec=[can('rqs_e')&&'<b>báo sai giờ</b>',can('rqp_e')&&'<b>sửa thông tin cá nhân</b>'].filter(Boolean);
+      ${r.status==='pending'?(!CAN.decide(r)?'<div class="muted sm" style="margin-top:8px">Bạn chỉ được xem yêu cầu này.</div>':`<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn danger sm" data-act="reqReject" data-id="${r.id}">Từ chối</button><button class="btn green sm" data-act="reqApprove" data-id="${r.id}">${r.support?'✓ Đã xử lý':'✓ Duyệt'}</button></div>`)
+        :`<div class="muted sm" style="margin-top:8px">${r.status==='approved'?(r.support?'Đã xử lý':'Duyệt'):'Từ chối'} bởi ${esc(r.decidedBy||'')} lúc ${hm(r.decidedAt)} ${dmy(r.decidedAt)}${r.decisionNote?' · '+esc(r.decisionNote):''}</div>`}</div>`};
+  const dec=[can('rqs_e')&&'<b>báo sai giờ và hỗ trợ thao tác</b>',can('rqp_e')&&'<b>sửa thông tin cá nhân</b>'].filter(Boolean);
   const scope=isTop()?'':`<p class="muted sm">${dec.length?'Bạn được duyệt yêu cầu '+dec.join(' và ')+'.':'Bạn chỉ được xem các yêu cầu, không duyệt.'}</p>`;
   $('#tabBody').innerHTML=scope+`<div class="sectionT">Chờ duyệt (${pend.length})</div>${pend.length?pend.map(card).join(''):'<p class="muted">Không có yêu cầu nào đang chờ.</p>'}
     ${reqs.length>pend.length?`<div class="sectionT">Đã xử lý</div>${reqs.filter(r=>r.status!=='pending').slice(0,30).map(card).join('')}`:''}`;
@@ -1173,6 +1202,11 @@ async function decideReq(id,ok){
   const r=await DB.get('requests',id);if(!r||r.status!=='pending')return;
   if(!CAN.decide(r))return alert('Bạn chưa được phân quyền duyệt loại yêu cầu này. Liên hệ Trưởng bộ phận Kế toán.');
   let note='';
+  if(r.support){
+    note=prompt(ok?'Phản hồi cho nhân sự (có thể để trống):':'Lý do từ chối (nhân sự sẽ thấy):','');if(note===null)return;
+    Object.assign(r,{status:ok?'approved':'rejected',decidedBy:ME.name,decidedAt:new Date().toISOString(),decisionNote:note.trim().slice(0,1000)});
+    try{await DB.put('requests',r);toast('Đã phản hồi báo lỗi');renderAdmin()}catch(e){alert('Chưa lưu được phản hồi. Vui lòng thử lại.')}return;
+  }
   if(!ok){note=prompt('Lý do từ chối (nhân viên sẽ thấy):','');if(note===null)return}
   if(ok&&r.type==='profile'){
     const u=await DB.get('users',r.userId);if(!u){alert('Nhân sự không còn tồn tại.');return}
@@ -2349,7 +2383,7 @@ const ACTS={
   logout(){if(LIVE){LIVE.off();LIVE=null}fbAuth.signOut().finally(()=>{ME=null;STAB='home';SMONTH=null;TAB='att';route()})},
   stab(d){STAB=d.tab;renderStaff();window.scrollTo(0,0)},
   smonth(d){const [y,m]=SMONTH.split('-').map(Number);const n=new Date(y,m-1+(+d.d),1);SMONTH=ymd(n).slice(0,7);renderStaff()},
-  reqProfile(){reqProfile()},reqShift(d){reqShift(d.id)},reqCancel(d){reqCancel(d.id)},
+  reqSupport(){reqSupport()},reqProfile(){reqProfile()},reqShift(d){reqShift(d.id)},reqCancel(d){reqCancel(d.id)},
   reqApprove(d){decideReq(d.id,true)},reqReject(d){decideReq(d.id,false)},install(){installApp()},
   chpw(){changePwModal(false)},
   checkin(d){staffCheck('in',d.mode)},checkout(){staffCheck('out')},srooms(){staffRooms()},
@@ -2394,7 +2428,7 @@ async function pvMain(){
   const PV_VER='20261226-preserve-ui-v2';if(window.__LS.getItem('tc_multi2_ver')!==PV_VER){['tc_multi2_db','tc_multi2_accounts'].forEach(k=>window.__LS.removeItem(k));try{Object.keys(localStorage).filter(k=>k.startsWith('tc_multi2_cur_')).forEach(k=>window.__LS.removeItem(k))}catch(e){}window.__LS.setItem('tc_multi2_ver',PV_VER)}
   await previewBoot();try{await fbAuth.signOut()}catch(e){}
   const cur={web:'ketoan',app:'multi'};
-  const frame=(side)=>{const f=document.createElement('iframe');f.className='pvs-frame';f.src=location.pathname+(location.search||'?v=20261226-5')+'#pv-'+cur[side]+'-'+Date.now();return f};
+  const frame=(side)=>{const f=document.createElement('iframe');f.className='pvs-frame';f.src=location.pathname+(location.search||'?v=20261227-6')+'#pv-'+cur[side]+'-'+Date.now();return f};
   const roles=(side,list)=>list.map(k=>`<button class="${cur[side]===k?'on':''}" data-side="${side}" data-r="${k}">${PV_ROLES[k][0]}</button>`).join('');
   document.getElementById('app').innerHTML=`<div class="pvs-head"><span>🧪 BẢN XEM THỬ · dữ liệu mẫu, không đụng dữ liệu thật · không cần đăng nhập</span><span style="flex:1"></span><label style="color:white;margin:0">Giờ thử nghiệm <input id="pvtime" aria-label="Giờ thử nghiệm" type="time" style="width:112px;padding:4px 6px;margin-left:5px;color:#302820;background:#fff;color-scheme:light;font-weight:600" value="07:00"></label><button id="pvreset">Làm lại dữ liệu mẫu</button></div>
     <div class="pvs-wrap"><div class="pvs-col web"><h3>💻 Giao diện web (máy tính)</h3><div class="pvs-roles" id="r-web"></div><div id="f-web"></div><div class="pvs-note">Bấm ↻ ở vai đang chọn để tải lại khi bên điện thoại vừa báo phòng.</div></div>
