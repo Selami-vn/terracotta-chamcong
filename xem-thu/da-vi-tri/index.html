@@ -18,10 +18,10 @@
   window.__LS=LS;
   const load=(k,d)=>{try{return JSON.parse(LS.getItem(k))??d}catch(e){return d}};
   const save=(k,v)=>LS.setItem(k,JSON.stringify(v));
-  let tree=load('tc_multi2_db',{});window.addEventListener('storage',e=>{if(e.key==='tc_multi2_db')tree=load('tc_multi2_db',{})});
+  let tree=load('tc_multi2_db',{});const reloadTree=()=>{tree=load('tc_multi2_db',{})};window.addEventListener('storage',e=>{if(e.key==='tc_multi2_db')reloadTree()});
   const listeners=[];
   const parts=p=>String(p||'').split('/').filter(Boolean);
-  const getAt=p=>{let n=tree;for(const k of parts(p)){if(n==null||typeof n!=='object')return null;n=n[k]}return n===undefined?null:n};
+  const getAt=p=>{reloadTree();let n=tree;for(const k of parts(p)){if(n==null||typeof n!=='object')return null;n=n[k]}return n===undefined?null:n};
   const sv=v=>{if(v&&typeof v==='object'){if(v['.sv']==='timestamp')return Date.now();const o=Array.isArray(v)?[]:{};for(const k in v)o[k]=sv(v[k]);return o}return v};
   const prune=o=>{if(o&&typeof o==='object'){for(const k of Object.keys(o)){o[k]=prune(o[k]);if(o[k]===null||o[k]===undefined||(typeof o[k]==='object'&&!Object.keys(o[k]).length))delete o[k]}}return o};
   const setAt=(p,v)=>{if(parts(p).some(k=>/[.#$\[\]]/.test(k)))throw new Error('invalid key in path /'+p);v=sv(v);const ps=parts(p);if(!ps.length){tree=v||{};return}let n=tree;for(let i=0;i<ps.length-1;i++){if(n[ps[i]]==null||typeof n[ps[i]]!=='object')n[ps[i]]={};n=n[ps[i]]}
@@ -35,9 +35,13 @@
     return {key:parts(path).slice(-1)[0]||null,
       async get(){await delay();return snap(getAt(path))},
       once(){return this.get()},
-      async set(v){await delay();setAt(path,v);commit()},
-      async update(obj){await delay();for(const k in obj)setAt(path?path+'/'+k:k,obj[k]);commit()},
-      async remove(){await delay();setAt(path,null);commit()},
+      async set(v){await delay();reloadTree();setAt(path,v);commit()},
+      async update(obj){await delay();reloadTree();
+        /* Demo-only atomic guard against two saves of the same login phone. */
+        const candidate={...(tree.staff||{})};let staffWrite=false;for(const k in obj){const p=parts(path?path+'/'+k:k);if(p[0]==='staff'&&p.length===2){staffWrite=true;if(obj[k]==null)delete candidate[p[1]];else candidate[p[1]]=obj[k]}}
+        if(staffWrite){for(const k in obj){const p=parts(path?path+'/'+k:k),v=obj[k];if(p[0]==='staff'&&p.length===2&&v?.phone){const ph=String(v.phone).replace(/\D/g,'');if(Object.entries(candidate).some(([id,u])=>id!==p[1]&&String(u.phone||'').replace(/\D/g,'')===ph))throw new Error('Số điện thoại này đã được sử dụng.')}}}
+        for(const k in obj)setAt(path?path+'/'+k:k,obj[k]);commit()},
+      async remove(){await delay();reloadTree();setAt(path,null);commit()},
       push(){const k='-M'+Date.now().toString(36)+(pushN++).toString(36).padStart(4,'0');return ref(path+'/'+k)},
       child(c){return ref(path+'/'+c)},
       orderByChild(c){return {equalTo:(v)=>({async get(){await delay();const o=getAt(path)||{},r={};for(const k in o)if(o[k]&&o[k][c]===v)r[k]=o[k];return snap(Object.keys(r).length?r:null)}})}},
@@ -300,7 +304,7 @@ html{scroll-padding-bottom:110px}
 .dprate .dpfields{display:grid;grid-template-columns:1fr 1fr;gap:6px}.dprate .dpfields>div{display:flex;align-items:center;gap:3px;min-width:0}.dprate .dpfields label{white-space:nowrap;font-size:11px;flex-shrink:0}.dprate input[type=number]{appearance:textfield;-moz-appearance:textfield}.dprate input::-webkit-inner-spin-button,.dprate input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .dprate input{min-width:0;padding:6px 5px;font-size:13px;width:100%}
 .dprate .tag{font-size:11px}.dprate .btn{padding:5px 6px;font-size:12px}
-.shrow .shscope{max-width:132px;padding:5px 6px;font-size:12px}
+ .shrow .shscope{max-width:132px;padding:5px 6px;font-size:12px}.sh-scope{min-width:132px}.scope-summary{cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:9px;padding:9px;color:var(--ink);font-size:13px}.scope-options{border:1px solid var(--line);border-radius:9px;background:white;padding:4px 8px;margin-top:4px;max-height:220px;overflow:auto}.scope-options label{display:flex;align-items:center;gap:8px;color:var(--ink);margin:4px 0;padding:4px 0}.scope-options input{width:auto;margin:0;flex:none}.scope-options label:first-child{font-weight:600;border-bottom:1px solid var(--line)}
 .rate-assign{display:grid;grid-template-columns:1fr minmax(95px,1fr);gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
 .rate-assign label{margin:0;color:var(--ink);display:flex;align-items:center;gap:6px}
 .rate-assign input[type=checkbox]{width:auto;flex-shrink:0}
@@ -507,6 +511,7 @@ async function fillPhotos(root=document){
 /* Nhân viên check in / check out: giờ do máy chủ Firebase ghi, không lấy giờ điện thoại */
 async function fbCheckIn(img,geo,sk,kh,a){
  const fresh=await DB.get('users',ME.id),p=assigned(fresh).find(x=>assignKey(x)===assignKey(a));
+ S=Object.assign({},DEFAULT_SETTINGS,(await val('settings'))||{});applyDepts();applyShifts();
  if(!fresh?.active||!p)throw new Error('Bộ phận này không còn được phân công.');
  if(!shiftsFor(p.dept).some(x=>x[0]===sk&&shiftOpen(x)))throw new Error('Ca đã hết giờ hoặc không được phân công. Gửi đề xuất cho Terracotta.');
  const mine=await DB.mine('shifts');if(mine.some(s=>!s.outAt||new Date(s.outAt)>new Date()))throw new Error('Bạn đang trong ca hoặc trùng giờ ca trước.');
@@ -648,14 +653,18 @@ const fmtRoom=n=>Math.abs(n-Math.round(n))<0.005?String(Math.round(n)):n.toFixed
 const BASE_SHIFTS=[['7-12','07:00','12:00'],['13-17','13:00','17:00'],['6-11','06:00','11:00'],['6-12','06:00','12:00'],['6-14','06:00','14:00'],['7-14','07:00','14:00'],['7-15','07:00','15:00'],['8-12','08:00','12:00'],['8-16','08:00','16:00'],['14-18','14:00','18:00'],['14-22','14:00','22:00'],['17-22','17:00','22:00'],['18-22','18:00','22:00']];
 let SHIFT_ALL=BASE_SHIFTS.map(x=>x.slice()),SHIFT_LIST=SHIFT_ALL;
 const shSort=(x,y)=>x[1].localeCompare(y[1])||x[2].localeCompare(y[2]);
+const shiftScope=v=>[...new Set((Array.isArray(v)?v:typeof v==='object'&&v?Object.values(v):v?[v]:[]).map(normDept).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'vi'));
+const scopeText=v=>shiftScope(v).join(', ')||'Ca chung';
+const scopeOverlap=(a,b)=>!shiftScope(a).length||!shiftScope(b).length||shiftScope(a).some(d=>shiftScope(b).includes(d));
+const scopeSame=(a,b)=>JSON.stringify(shiftScope(a))===JSON.stringify(shiftScope(b));
 function applyShifts(){
-  let L=S.shifts?Object.values(S.shifts).filter(x=>x&&x.k&&x.a&&x.b).map(x=>[x.k,x.a,x.b,!!x.off,x.dept||'']):null;
+  let L=S.shifts?Object.values(S.shifts).filter(x=>x&&x.k&&x.a&&x.b).map(x=>[x.k,x.a,x.b,!!x.off||!!x.retired,shiftScope(x.depts??x.dept),!!x.retired]):null;
   if(!L||!L.length)L=BASE_SHIFTS.map(x=>[...x,false]);
   else for(const b of BASE_SHIFTS)if(!L.some(x=>x[0]===b[0]))L.push([...b,false]); // ca mặc định mới bổ sung sau vẫn có
-  SHIFT_ALL=L.sort(shSort);SHIFT_LIST=SHIFT_ALL.filter(x=>!x[3]);
+  SHIFT_ALL=L.sort(shSort);SHIFT_LIST=SHIFT_ALL.filter(x=>!x[3]&&!x[5]);
 }
 const shiftDef=k=>SHIFT_ALL.find(x=>x[0]===k);
-const shiftsFor=d=>SHIFT_LIST.filter(x=>!x[4]||x[4]===d);
+const shiftsFor=d=>SHIFT_LIST.filter(x=>!shiftScope(x[4]).length||shiftScope(x[4]).includes(normDept(d)));
 const shiftOpen=(x,now=new Date())=>!!x&&!x[3]&&hm(now)<x[2];
 const hLab=t=>{const [h,m]=String(t).split(':');return (+h)+'h'+(m&&m!=='00'?m:'')};
 const shiftLabel=k=>{const d=shiftDef(k);return d?hLab(d[1])+'–'+hLab(d[2]):''};
@@ -670,6 +679,7 @@ function shiftInfo(s){
 }
 function effIn(s){const i=new Date(s.inAt),f=shiftInfo(s);return f.capOn&&f.start&&i<f.start?f.start:i}
 function effOut(s){if(!s.outAt)return null;const o=new Date(s.outAt),i=shiftInfo(s);return i.capOn&&o>i.cap?i.cap:o}
+const overdueCheckout=(s,now=new Date())=>!s.outAt&&(shiftDef(s.sk)?now>=shiftInfo(s).cap:now-new Date(s.inAt)>=(+S.maxShiftHours||14)*3600000);
 const isCapped=s=>!s.kh&&!!s.outAt&&(effOut(s).getTime()<new Date(s.outAt).getTime()||effIn(s).getTime()>new Date(s.inAt).getTime());
 const clipTag=(s,cls='')=>s.outAt&&effOut(s)<=effIn(s)?' <span class="tag open">Ngoài khung ca · 0 giờ</span>':isCapped(s)?` <span class="tag open" title="Vào ${hm(s.inAt)}, ra ${hm(s.outAt)}: chỉ tính trong khung ca">Tính ${hm(effIn(s))}–${hm(effOut(s))}</span>`:'';
 /* Số phút được tính công: tính theo phút đồng hồ (14:45 → 17:12 = 147 phút), áp giờ chốt ca, làm tròn xuống nếu có cài đặt */
@@ -1351,7 +1361,7 @@ async function tabAtt(){
   const list=(F.noSk?noSk:shifts.filter(s=>inRange(s.inAt,F.from,F.to))).filter(s=>(!F.user||s.userId===F.user)&&(!F.dept||(F.dept==='Khoán phòng'?!!s.kh:shiftDept(s,U[s.userId])===F.dept))).sort(byInDesc);
   const done=list.filter(s=>s.outAt);
   const tH=done.filter(s=>!s.kh).reduce((a,s)=>a+shiftHours(s),0),tM=done.reduce((a,s)=>a+shiftMoney(s),0);
-  const nowMs=Date.now(),maxMs=(+S.maxShiftHours||14)*3600000;
+  const checkNow=new Date();
   const hasDemo=users.some(u=>u.demo)&&isTop(),noStaff=!users.some(u=>u.role==='staff')&&isTop(),pv=CAN.viewPay();
   $('#tabBody').innerHTML=`
     ${hasDemo?`<div class="hint row" style="margin-top:14px"><span>🧪 Đang có <b>dữ liệu mẫu</b> (nhân sự và ảnh giả) để xem thử. Nhớ xoá trước khi dùng thật.</span><div class="sp"></div><button class="btn danger sm" data-act="rmDemo">Xoá dữ liệu mẫu</button></div>`:''}
@@ -1363,9 +1373,9 @@ async function tabAtt(){
     <div class="sectionT">Đang trong ca (${open.length})</div>
     ${(()=>{const by={};for(const s of open){const d=s.kh?'Khoán phòng':shiftDept(s,U[s.userId])||'Khác';(by[d]=by[d]||[]).push(s)}
       const ds=ownDept()?[normDept(ME.dept),...(by['Khoán phòng']?['Khoán phòng']:[])]:[...DEPTS_TV,'Khoán phòng',...Object.keys(by).filter(d=>!DEPTS_TV.includes(d)&&d!=='Khoán phòng')];
-      const chip=s=>{const u=U[s.userId]||{};const late=nowMs-new Date(s.inAt)>maxMs;
+      const chip=s=>{const u=U[s.userId]||{};const late=overdueCheckout(s,checkNow);
         return `<div class="chip" data-act="viewShift" data-id="${s.id}"><img src="${PH['s:'+s.id+':in']||avatar(u)}" data-ph="${s.pin?s.id+'|in':''}" alt=""><span><b>${esc(u.name)}</b> <span class="muted sm">vào ${hm(s.inAt)} ${dm(s.inAt)}</span> ${late?'<span class="tag warn">Quên check-out?</span>':''}</span></div>`};
-      return `<div class="odepts">${ds.map(d=>{const L=by[d]||[],nl=L.filter(s=>nowMs-new Date(s.inAt)>maxMs).length;
+      return `<div class="odepts">${ds.map(d=>{const L=by[d]||[],nl=L.filter(s=>overdueCheckout(s,checkNow)).length;
           return `<button class="odept${L.length?'':' zero'}" ${L.length?`onclick="const e=this.parentNode.parentNode.querySelector('.odet[data-d=\\'${esc(d)}\\']');const on=e.hidden;this.parentNode.parentNode.querySelectorAll('.odet').forEach(x=>x.hidden=true);this.parentNode.querySelectorAll('.odept').forEach(x=>x.classList.remove('on'));e.hidden=!on;this.classList.toggle('on',on)"`:'disabled'}><span class="k">${esc(d)}</span><span class="n">${L.length}</span>${nl?`<span class="tag warn">${nl} quên check-out?</span>`:''}</button>`}).join('')}</div>
         ${ds.map(d=>by[d]&&by[d].length?`<div class="odet chips" data-d="${esc(d)}" hidden>${by[d].map(chip).join('')}</div>`:'').join('')}`})()}
     <div class="sectionT">Lịch sử chấm công</div>
@@ -1380,7 +1390,7 @@ async function tabAtt(){
     <div class="stats"><div class="stat"><div class="k">Số ca</div><div class="v">${list.length}</div></div>
       <div class="stat"><div class="k">Tổng giờ</div><div class="v">${fmtHM(tH*60)}</div></div>
       ${pv?`<div class="stat"><div class="k">Tổng tiền</div><div class="v">${money(tM)}đ</div></div>`:''}</div>
-    <div class="mlist mob-only">${list.length?list.map(s=>{const u=U[s.userId]||{name:'(đã xoá)'};const late=!s.outAt&&nowMs-new Date(s.inAt)>maxMs;
+    <div class="mlist mob-only">${list.length?list.map(s=>{const u=U[s.userId]||{name:'(đã xoá)'};const late=overdueCheckout(s,checkNow);
       return `<div class="mcard"><div class="mh"><img class="avatar" src="${avatar(u)}" alt=""><div><b>${esc(u.name)}</b><div class="muted sm">${esc(shiftDept(s,u))}</div></div><div class="sp"></div><div style="text-align:right"><b>${dmy(s.inAt)}</b><div class="muted sm">${skCell(s)}</div></div></div>
         <div class="mio"><div>${s.pin?thumbImg(s,'in'):''}<div class="k">Vào</div><div class="t">${hm(s.inAt)}</div>${s.manual?'':geoTag(s.inGeo)}</div>
           <div>${s.outAt&&s.pout?thumbImg(s,'out'):''}<div class="k">Ra</div>${s.outAt?`<div class="t">${hm(s.outAt)}${ymd(s.outAt)!==ymd(s.inAt)?' <span class="muted sm">'+dm(s.outAt)+'</span>':''}</div>${s.pout?geoTag(s.outGeo):''}`:`<span class="tag ${late?'warn':'open'}">${late?'Quên check-out?':'Đang làm'}</span>`}</div></div>
@@ -1389,7 +1399,7 @@ async function tabAtt(){
           <div class="sp"></div><button class="btn ghost sm" data-act="viewShift" data-id="${s.id}">Xem</button>${CAN.editShift()?`<button class="btn ghost sm" data-act="editShift" data-id="${s.id}">Sửa</button><button class="btn danger sm" data-act="delShift" data-id="${s.id}">Xoá</button>`:''}</div></div>`}).join('')
       :'<p class="muted" style="text-align:center">Không có dữ liệu trong khoảng này.</p>'}</div>
     <div class="scroll desk-only"><table class="tbl"><thead><tr><th>Nhân sự</th><th>Ngày</th><th>Check in</th><th>Check out</th><th class="r">Số giờ</th>${pv?'<th class="r">Tiền công</th>':''}<th></th></tr></thead><tbody>
-    ${list.length?list.map(s=>{const u=U[s.userId]||{name:'(đã xoá)'};const late=!s.outAt&&nowMs-new Date(s.inAt)>maxMs;
+    ${list.length?list.map(s=>{const u=U[s.userId]||{name:'(đã xoá)'};const late=overdueCheckout(s,checkNow);
       return `<tr><td><div class="row" style="flex-wrap:nowrap"><img class="avatar" src="${avatar(u)}" alt=""><div><b>${esc(u.name)}</b><div class="muted sm">${esc(shiftDept(s,u))}</div></div></div></td>
       <td>${dmy(s.inAt)}<div class="muted sm">${skCell(s)}</div></td>
       <td>${s.pin?thumbImg(s,'in'):''}<b>${hm(s.inAt)}</b>${s.manual?'':'<div>'+geoTag(s.inGeo)+'</div>'}</td>
@@ -1560,7 +1570,7 @@ function payrollHTML(d){
         :'<tr><td colspan="12" class="c" style="padding:14px">Không có ca làm đã hoàn thành trong khoảng ngày này.</td></tr>'}
       <tr class="tot"><td colspan="5" class="c">Tổng</td><td class="c">${fmtHM(d.hours*60)}</td><td></td><td class="r">${money(d.money)}</td><td></td><td></td><td></td><td></td></tr>
     </tbody></table>
-    ${d.rows.some(r=>r.capped)?`<div style="font-size:12px;margin-top:4px;font-style:italic">(*) Nhân sự check out sau giờ chốt ca, chỉ tính công đến giờ chốt (Ca 1: ${esc(S.cap1)}, Ca 2: ${esc(S.cap2)}).</div>`:''}
+    ${d.rows.some(r=>r.capped)?`<div style="font-size:12px;margin-top:4px;font-style:italic">(*) Giờ công được tính trong khung ca đã chọn; ca cũ chưa chọn khung ca vẫn áp dụng giờ chốt cũ.</div>`:''}
     <div class="sign">${S.signers.map((t,i)=>`<div><b>${esc(t)}</b>${esc(S.signerNames[i]||'')}</div>`).join('')}</div>
   </div>`;
 }
@@ -1987,7 +1997,10 @@ async function editUser(id,asMgr,preType){
     if(n){alert(`Nhân sự này có ${n} ca chấm công. Hãy khoá tài khoản (bỏ chọn "Đang hoạt động") thay vì xoá để giữ lịch sử lương.`);return}
     if(!confirm('Xoá tài khoản '+u.name+'?'))return;await DB.del('users',id);m.close();renderAdmin();
   };
-  $('#usave',m).onclick=async()=>{
+  const saveUserBtn=$('#usave',m);let savingUser=false;
+  saveUserBtn.onclick=async()=>{
+    if(savingUser)return;savingUser=true;saveUserBtn.disabled=true;
+    try{
     const err=$('#uerr',m),v=s=>$(s,m).value.trim();
     const role=$('#ur',m).value,mgr=role!=='staff',name=v('#un'),active=$('#ua',m).checked,pw=$('#up',m).value;
     const phone=normPhone(v('#uph2'));
@@ -2030,6 +2043,7 @@ async function editUser(id,asMgr,preType){
       <div class="row" style="justify-content:flex-end"><button class="btn" data-x="close">Đã ghi lại</button></div>`);
     else toast('Đã lưu');
     renderAdmin();
+    }finally{savingUser=false;if(m.isConnected){saveUserBtn.disabled=false;saveUserBtn.textContent='Lưu'}}
   };
 }
 
@@ -2051,10 +2065,11 @@ async function tabSet(){
     <div id="dpBox">${deptBoxHTML()}</div>
     <label style="display:flex;gap:8px;align-items:center;color:var(--ink);margin-top:14px"><input type="checkbox" id="s_cap" style="width:auto" ${S.capOn?'checked':''}> <b>Chỉ tính công trong khung ca</b> (vào sớm, về trễ không tính phần dư)</label>
     <div id="shBox">${shiftBoxHTML()}</div>
-    <details class="sm"><summary class="muted">Giờ chốt cho các ca cũ chưa chọn khung ca</summary>
+    <details class="sm"><summary class="muted">Chỉ dành cho ca cũ chưa chọn khung ca</summary>
     <div class="grid2"><div><label>Ca 1: tính công tối đa đến</label><input type="time" id="s_c1" value="${esc(S.cap1)}"></div><div><label>Ca 2: tính công tối đa đến</label><input type="time" id="s_c2" value="${esc(S.cap2)}"></div></div>
-    <label>Mốc phân ca: check in trước giờ này là Ca 1, từ giờ này trở đi là Ca 2</label><input type="time" id="s_sp" value="${esc(S.shiftSplit)}"></details>
-    <label>Cảnh báo "quên check-out" sau (giờ)</label><input id="s_mx" type="number" min="1" max="48" value="${S.maxShiftHours}">
+    <label>Mốc phân ca: check in trước giờ này là Ca 1, từ giờ này trở đi là Ca 2</label><input type="time" id="s_sp" value="${esc(S.shiftSplit)}">
+    <label>Cảnh báo quên check-out cho ca cũ (sau số giờ)</label><input id="s_mx" type="number" min="1" max="48" value="${S.maxShiftHours}"></details>
+    <p class="muted sm" style="margin:8px 0">Ca mới: tự cảnh báo quên check-out khi đã đến giờ kết thúc ca mà nhân sự chưa check-out.</p>
     <p class="muted sm">Đổi mức tiền công của một người chỉ áp dụng cho các ca check in sau thời điểm đổi; ca cũ giữ mức cũ.</p>
    </div>
   </div>
@@ -2112,31 +2127,78 @@ function dpToggle(i){
   if(!x[1]&&DEPTS_TV.length<=1)return alert('Phải còn ít nhất 1 bộ phận đang dùng.');
   x[1]=!x[1];saveDepts((x[1]?'Đã ẩn bộ phận ':'Đã hiện lại bộ phận ')+x[0]);
 }
+function scopePicker(id,value=[],expanded=false){
+  const sel=shiftScope(value),all=!sel.length,opts=[...new Set([...DEPTS_TV,...sel])];
+  return `<details id="${id}" class="sh-scope" ${expanded?'open':''}><summary class="scope-summary"><span>${esc(scopeText(sel)==='Ca chung'?'Tất cả bộ phận':scopeText(sel))}</span></summary><div class="scope-options">
+   <label><input type="checkbox" data-scope-all ${all?'checked':''} onchange="scopeChanged(this)"> Tất cả bộ phận</label>
+   ${opts.map(d=>`<label><input type="checkbox" data-scope-dept value="${esc(d)}" ${all||sel.includes(d)?'checked':''} onchange="scopeChanged(this)"> ${esc(d)}</label>`).join('')}</div></details>`;
+}
+function scopeChanged(c){
+ const root=c.closest('.sh-scope'),all=root.querySelector('[data-scope-all]'),depts=[...root.querySelectorAll('[data-scope-dept]')];
+ if(c===all)depts.forEach(x=>x.checked=c.checked);else all.checked=false;
+ const selected=depts.filter(x=>x.checked).map(x=>x.value);
+ root.querySelector('summary span').textContent=all.checked?'Tất cả bộ phận':selected.length?selected.join(', '):'Chọn bộ phận';
+}
+function readScope(root){
+ if(root.querySelector('[data-scope-all]').checked)return [];
+ const x=[...root.querySelectorAll('[data-scope-dept]:checked')].map(c=>c.value);
+ return x.length?shiftScope(x):null;
+}
 function shiftBoxHTML(){
   return `<div class="sectionT" style="margin:12px 0 6px">Danh sách ca nhân viên chọn khi check in</div>
-  <div class="shlist">${SHIFT_ALL.map(([k,a,b,off,dept])=>`<div class="shrow ${off?'off':''}"><b>${shiftLabel(k)}</b><span class="muted sm">${a} – ${b}<br>${esc(dept||'Ca chung')}</span><span class="tag ${off?'':'ok'}">${off?'Đã ẩn':'Đang dùng'}</span><button class="btn sm ghost" data-act="shToggle" data-k="${k}">${off?'Hiện lại':'Ẩn'}</button></div>`).join('')}</div>
-  <div class="row" style="gap:8px;align-items:flex-end;margin-top:8px;flex-wrap:wrap"><div><label>Giờ vào</label><input type="time" id="sh_a" value="08:00" step="300"></div><div><label>Giờ ra</label><input type="time" id="sh_b" value="12:00" step="300"></div><div><label>Áp dụng</label><select id="sh_dept"><option value="">Ca chung</option>${DEPTS_TV.map(d=>`<option>${esc(d)}</option>`).join('')}</select></div><button class="btn" data-act="shAdd">+ Thêm ca</button></div>
-  <p class="muted sm" style="margin:6px 0 0">Thêm hoặc ẩn ca có hiệu lực ngay, không cần bấm Lưu cài đặt. Ca đã thêm không sửa giờ được để không làm đổi lương các ngày đã chấm; ca không dùng nữa thì bấm Ẩn.</p>`;
+  <div class="shlist">${SHIFT_ALL.filter(x=>!x[5]).map(([k,a,b,off,dept])=>`<div class="shrow ${off?'off':''}"><b>${shiftLabel(k)}</b><span class="muted sm">${a} – ${b}<br>${esc(scopeText(dept))}</span><span class="tag ${off?'':'ok'}">${off?'Đã ẩn':'Đang dùng'}</span><div class="row" style="gap:4px;justify-content:flex-end"><button class="btn sm ghost" data-act="shEdit" data-k="${esc(k)}">Sửa</button><button class="btn sm ghost" data-act="shToggle" data-k="${esc(k)}">${off?'Hiện lại':'Ẩn'}</button></div></div>`).join('')}</div>
+  <div class="row" style="gap:8px;align-items:flex-start;margin-top:8px;flex-wrap:wrap"><div><label>Giờ vào</label><input type="time" id="sh_a" value="08:00" step="300"></div><div><label>Giờ ra</label><input type="time" id="sh_b" value="12:00" step="300"></div><div style="flex:1;min-width:140px"><label>Áp dụng</label>${scopePicker('sh_dept')}</div><button class="btn" data-act="shAdd" style="margin-top:23px">+ Thêm ca</button></div>
+  <p class="muted sm" style="margin:6px 0 0">Thêm, sửa hoặc ẩn ca có hiệu lực ngay. Đổi giờ ca chỉ áp dụng cho lượt check in mới; ca đã chấm giữ nguyên khung giờ.</p>`;
 }
-async function saveShifts(msg){
-  S.shifts=SHIFT_ALL.map(([k,a,b,off,dept])=>({k,a,b,off:!!off,dept:dept||''}));
-  try{await fbDb.ref('settings/shifts').set(S.shifts)}catch(e){toast('Không lưu được: '+(e.message||e));return}
-  applyShifts();$('#shBox').innerHTML=shiftBoxHTML();toast(msg);
+function sameTimeConflict(list,a,b,scope,except){
+ return list.find(x=>x[0]!==except&&!x[3]&&!x[5]&&x[1]===a&&x[2]===b&&scopeOverlap(x[4],scope));
+}
+function shiftKey(list,a,b){let k;do{k=a.replace(':','')+'-'+b.replace(':','')+'-'+uid()}while(list.some(x=>x[0]===k));return k}
+async function saveShifts(msg,next){
+  if(!isTop())return false;
+  const data=next.map(([k,a,b,off,dept,retired])=>{const ds=shiftScope(dept);return {k,a,b,off:!!off||!!retired,dept:ds.length===1?ds[0]:'',...(ds.length?{depts:ds}:{}),...(retired?{retired:true}:{})}});
+  try{await fbDb.ref('settings/shifts').set(data)}catch(e){toast('Không lưu được ca. Vui lòng thử lại.');return false}
+  S.shifts=data;applyShifts();if($('#shBox'))$('#shBox').innerHTML=shiftBoxHTML();toast(msg);return true;
 }
 async function shAdd(){
-  const a=$('#sh_a').value,b=$('#sh_b').value,dept=$('#sh_dept').value;
+  if(!isTop())return;
+  const a=$('#sh_a').value,b=$('#sh_b').value,scope=readScope($('#sh_dept'));
   if(!a||!b)return toast('Chọn giờ vào và giờ ra');
-  if(b<=a)return alert('Giờ ra phải sau giờ vào. Ca qua đêm (VD 22h–6h) hiện chưa hỗ trợ.');
-  const dup=SHIFT_ALL.find(x=>x[1]===a&&x[2]===b&&(x[4]||'')===dept);
-  if(dup){if(dup[3]){dup[3]=false;return saveShifts('Ca '+shiftLabel(dup[0])+' đã có sẵn, đã hiện lại')}return toast('Ca '+shiftLabel(dup[0])+' đã có')}
+  if(b<=a)return alert('Giờ ra phải sau giờ vào. Ca qua đêm hiện chưa hỗ trợ.');
+  if(scope===null)return toast('Chọn ít nhất một bộ phận hoặc Tất cả bộ phận');
+  const next=SHIFT_ALL.map(x=>x.slice());
+  if(sameTimeConflict(next,a,b,scope))return toast('Ca này đã được áp dụng cho bộ phận đã chọn. Bấm Sửa ở ca hiện có.');
   if(SHIFT_LIST.length>=18)return alert('Tối đa 18 ca đang dùng. Ẩn bớt ca không dùng rồi thêm.');
-  const k=a.replace(':','')+'-'+b.replace(':','')+(dept?'-'+uid():'');SHIFT_ALL.push([k,a,b,false,dept]);SHIFT_ALL.sort(shSort);
-  saveShifts('Đã thêm ca '+hLab(a)+'–'+hLab(b));
+  const dup=next.find(x=>!x[5]&&x[3]&&x[1]===a&&x[2]===b&&scopeSame(x[4],scope));
+  if(dup){dup[3]=false;return saveShifts('Đã hiện lại ca '+hLab(a)+'–'+hLab(b),next)}
+  next.push([shiftKey(next,a,b),a,b,false,scope,false]);
+  return saveShifts('Đã thêm ca '+hLab(a)+'–'+hLab(b),next);
+}
+function shEdit(k){
+ if(!isTop())return;
+ const x=shiftDef(k);if(!x||x[5])return;
+ const m=modal(`<h3>Sửa ca ${shiftLabel(k)}</h3>
+  <div class="grid2"><div><label>Giờ vào</label><input id="sha" type="time" value="${x[1]}"></div><div><label>Giờ ra</label><input id="shb" type="time" value="${x[2]}"></div></div>
+  <label>Áp dụng cho bộ phận</label>${scopePicker('shscope',x[4],true)}
+  <p class="muted sm">Đổi giờ ca chỉ áp dụng cho lượt check in mới. Các lượt đã chấm giữ nguyên giờ và lương.</p>
+  <div class="err" id="sherr" role="alert"></div><div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn ghost" data-x="close">Huỷ</button><button class="btn green" id="shsave">Lưu</button></div>`);
+ const btn=$('#shsave',m);btn.onclick=async()=>{
+  const a=$('#sha',m).value,b=$('#shb',m).value,scope=readScope($('#shscope',m)),err=$('#sherr',m);
+  if(!a||!b||b<=a)return err.textContent='Giờ ra phải sau giờ vào.';
+  if(scope===null)return err.textContent='Chọn ít nhất một bộ phận hoặc Tất cả bộ phận.';
+  const next=SHIFT_ALL.map(y=>y.slice()),old=next.find(y=>y[0]===k);if(!old||old[5])return err.textContent='Ca đã thay đổi. Vui lòng mở lại.';
+  if(!old[3]&&sameTimeConflict(next,a,b,scope,k))return err.textContent='Ca cùng giờ đã áp dụng cho một bộ phận trong danh sách chọn.';
+  if(a===old[1]&&b===old[2])old[4]=scope;
+  else{const hidden=!!old[3];old[3]=true;old[5]=true;next.push([shiftKey(next,a,b),a,b,hidden,scope,false])}
+  btn.disabled=true;if(await saveShifts('Đã lưu ca '+hLab(a)+'–'+hLab(b),next))m.close();else btn.disabled=false;
+ };
 }
 function shToggle(k){
-  const x=SHIFT_ALL.find(y=>y[0]===k);if(!x)return;
+  if(!isTop())return;
+  const next=SHIFT_ALL.map(x=>x.slice()),x=next.find(y=>y[0]===k);if(!x||x[5])return;
   if(!x[3]&&SHIFT_LIST.length<=1)return alert('Phải còn ít nhất 1 ca đang dùng.');
-  x[3]=!x[3];saveShifts((x[3]?'Đã ẩn ca ':'Đã hiện lại ca ')+shiftLabel(k));
+  if(x[3]&&(SHIFT_LIST.length>=18||sameTimeConflict(next,x[1],x[2],x[4],k)))return alert('Không thể hiện lại vì đã có ca trùng bộ phận/giờ hoặc đã đủ 18 ca đang dùng.');
+  x[3]=!x[3];saveShifts((x[3]?'Đã ẩn ca ':'Đã hiện lại ca ')+shiftLabel(k),next);
 }
 async function saveSettings(){
   if(!isTop()||!readDeptRates())return;S.depts=DEPT_ALL.map(([n,off,rates])=>({n,off,rates:rates||{}}));
@@ -2401,7 +2463,7 @@ const ACTS={
   kquick(d){const [a,b]=quickRange(d.k==='lmonth'?'lmonth':'month');K={from:a,to:b,...readFilt('k')};tabKhoan()},
   khFilter(){K={from:$('#kf').value||mStart(),to:$('#kt').value||today(),...readFilt('k')};if(K.from>K.to)[K.from,K.to]=[K.to,K.from];tabKhoan()},
   khPrint(){$('#printArea').innerHTML=khPrintHTML();setTimeout(()=>window.print(),200)},khPdf(){exportKhoanPdf()},khXlsx(){exportKhoan()},
-saveSet(){saveSettings()},shAdd(){shAdd()},dpAdd(){dpAdd()},dpToggle(d){dpToggle(d.i)},dpSaveRate(){dpSaveRate()},shToggle(d){shToggle(d.k)},permSave(){savePerms()},usub(d){USUB=d.k;tabUsers()},ufilt(d){UFILT=d.k;tabUsers()},
+saveSet(){saveSettings()},shAdd(){shAdd()},shEdit(d){shEdit(d.k)},dpAdd(){dpAdd()},dpToggle(d){dpToggle(d.i)},dpSaveRate(){dpSaveRate()},shToggle(d){shToggle(d.k)},permSave(){savePerms()},usub(d){USUB=d.k;tabUsers()},ufilt(d){UFILT=d.k;tabUsers()},
   async geoHere(){const i=$('#s_ginfo');i.textContent='Đang lấy vị trí…';try{const g=await getPos();$('#s_glat').value=g.lat;$('#s_glng').value=g.lng;i.textContent='Đã lấy (sai số ±'+g.acc+' m). Bấm Lưu cài đặt.'}catch(e){i.textContent='Không lấy được vị trí, hãy cho phép trình duyệt dùng vị trí.'}},backup(){backup()},wipe(){wipe()},demo(){makeDemo()},rmDemo(){removeDemo()},bulkUser(){bulkModal()}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const f=ACTS[b.dataset.act];if(f){e.preventDefault();f(b.dataset,b)}});
@@ -2425,38 +2487,64 @@ async function pvMain(){
   // trang ngoài: dựng dữ liệu mẫu 1 lần rồi mở 2 khung
   document.body.classList.add('pvshell');document.getElementById('pvbar').remove();
   document.getElementById('app').innerHTML='<div class="pvs-wait">Đang dựng dữ liệu mẫu, chờ khoảng 15–20 giây…</div>';
-  const PV_VER='20261226-preserve-ui-v2';if(window.__LS.getItem('tc_multi2_ver')!==PV_VER){['tc_multi2_db','tc_multi2_accounts'].forEach(k=>window.__LS.removeItem(k));try{Object.keys(localStorage).filter(k=>k.startsWith('tc_multi2_cur_')).forEach(k=>window.__LS.removeItem(k))}catch(e){}window.__LS.setItem('tc_multi2_ver',PV_VER)}
+  const PV_VER='20261226-preserve-ui-v2';window.__LS.setItem('tc_multi2_ver',PV_VER);
   await previewBoot();try{await fbAuth.signOut()}catch(e){}
+  const seedStaff=Object.values((await val('staff'))||{}),seedPhones=seedStaff.map(u=>normPhone(u.phone||'')).filter(Boolean),duplicateSeed=new Set(seedPhones).size!==seedPhones.length;
   const cur={web:'ketoan',app:'multi'};
-  const frame=(side)=>{const f=document.createElement('iframe');f.className='pvs-frame';f.src=location.pathname+(location.search||'?v=20261227-6')+'#pv-'+cur[side]+'-'+Date.now();return f};
+  const frame=(side)=>{const f=document.createElement('iframe');f.className='pvs-frame';f.src=location.pathname+(location.search||'?v=20261227-7')+'#pv-'+cur[side]+'-'+Date.now();return f};
   const roles=(side,list)=>list.map(k=>`<button class="${cur[side]===k?'on':''}" data-side="${side}" data-r="${k}">${PV_ROLES[k][0]}</button>`).join('');
   document.getElementById('app').innerHTML=`<div class="pvs-head"><span>🧪 BẢN XEM THỬ · dữ liệu mẫu, không đụng dữ liệu thật · không cần đăng nhập</span><span style="flex:1"></span><label style="color:white;margin:0">Giờ thử nghiệm <input id="pvtime" aria-label="Giờ thử nghiệm" type="time" style="width:112px;padding:4px 6px;margin-left:5px;color:#302820;background:#fff;color-scheme:light;font-weight:600" value="07:00"></label><button id="pvreset">Làm lại dữ liệu mẫu</button></div>
+    ${duplicateSeed?`<div role="alert" style="padding:10px 16px;background:#fff1d8;color:#75471b">Dữ liệu mẫu cũ đang có tài khoản trùng. Bấm <b>Làm lại dữ liệu mẫu</b> để khởi tạo lại (các thao tác thử nghiệm trước đó sẽ mất; không ảnh hưởng dữ liệu thật).</div>`:'' }
     <div class="pvs-wrap"><div class="pvs-col web"><h3>💻 Giao diện web (máy tính)</h3><div class="pvs-roles" id="r-web"></div><div id="f-web"></div><div class="pvs-note">Bấm ↻ ở vai đang chọn để tải lại khi bên điện thoại vừa báo phòng.</div></div>
     <div class="pvs-col app"><h3>📱 App (điện thoại)</h3><div class="pvs-roles" id="r-app"></div><div id="f-app"></div></div></div>`;
   const draw=side=>{document.getElementById('r-'+side).innerHTML=roles(side,side==='web'?['ketoan','thu','nhansu','dat']:['multi','khoan','khoan2','thoivu','thu'])+`<button data-side="${side}" data-r="${cur[side]}" title="Tải lại">↻</button>`;
     const box=document.getElementById('f-'+side);box.innerHTML='';box.appendChild(frame(side));
     document.querySelectorAll('#r-'+side+' button').forEach(b=>b.onclick=()=>{cur[side]=b.dataset.r;draw(side)})};
   draw('web');draw('app');const ti=document.getElementById('pvtime');ti.value=localStorage.getItem('tc_multi2_time')||'07:00';ti.onchange=()=>{if(ti.value)localStorage.setItem('tc_multi2_time',ti.value)};window.addEventListener('storage',e=>{if(e.key==='tc_multi2_time')ti.value=e.newValue||'07:00'});
-  document.getElementById('pvreset').onclick=()=>{if(confirm('Làm lại dữ liệu mẫu?')){window.__LS.removeItem('tc_multi2_ver');window.__LS.removeItem('tc_multi2_time');location.reload()}};
+  document.getElementById('pvreset').onclick=()=>{if(confirm('Làm lại dữ liệu mẫu? Các thao tác thử nghiệm trước đó sẽ mất. Không ảnh hưởng dữ liệu thật.')){document.querySelectorAll('.pvs-frame').forEach(f=>f.remove());resetPreviewData();location.reload()}};
 }
 
 async function openCamera(opt){return new Promise(res=>{const at=new Date(),fake=fakeFace(opt.name||ME?.name||'Demo','#A14C24',opt.label||'ẢNH MẪU',at);const m=modal(`<h3>${esc(opt.title||'Ảnh mẫu')}</h3><p class="muted sm">Mô phỏng ảnh chấm công, không dùng camera thật.</p><img src="${fake}" alt="Ảnh minh hoạ" style="max-width:180px;max-height:220px;display:block;margin:8px auto;border-radius:9px"><div class="row" style="justify-content:flex-end"><button class="btn ghost" data-x="close">Huỷ</button><button class="btn green" id="camok">Xác nhận ${esc(opt.label||'ảnh')}</button></div>`);let done=false;const finish=v=>{if(done)return;done=true;obs.disconnect();res(v)};$('#camok',m).onclick=()=>{finish({img:fake,at});m.close()};const obs=new MutationObserver(()=>{if(!m.isConnected)finish(null)});obs.observe($('#modal-root'),{childList:true})})}
 async function checkLocation(){return {ok:true,geo:null}}
 function pvToggle(){}
-function pvReset(){localStorage.removeItem('tc_multi2_ver');location.reload()}
+function resetPreviewData(){const ls=window.__LS;for(const k of ['tc_multi2_db','tc_multi2_accounts','tc_multi2_time','tc_multi2_ver'])ls.removeItem(k);try{Object.keys(localStorage).filter(k=>k.startsWith('tc_multi2_cur_')).forEach(k=>ls.removeItem(k))}catch(e){}}
+function pvReset(){if(confirm('Làm lại dữ liệu mẫu? Các thao tác thử nghiệm trước đó sẽ mất. Không ảnh hưởng dữ liệu thật.')){resetPreviewData();location.reload()}}
 async function previewBoot(){
- firebase.initializeApp(FB_CONFIG);fbAuth=firebase.auth();fbDb=firebase.database();if(await val('meta/initialized'))return;
+ // Local-only demo bootstrap: a complete snapshot, stable account IDs, no async per-user inserts.
+ // All frames read the same snapshot; never replay staff creation when refreshing.
+ firebase.initializeApp(FB_CONFIG);fbAuth=firebase.auth();fbDb=firebase.database();
+ const ls=window.__LS;
+ const existing=JSON.parse(ls.getItem('tc_multi2_db')||'{}');
+ if(existing.meta?.initialized)return;
+ if(Object.keys(existing).length)throw new Error('Dữ liệu mẫu chưa hoàn chỉnh. Bấm Làm lại dữ liệu mẫu để khởi tạo lại.');
  S.geoOn=false;S.defaultRate=40000;S.depts=BASE_DEPTS.map(n=>({n,off:false,rates:DEMO_RATES[n]}));applyDepts();applyShifts();
- const sid=uid(), c=await fbAuth.createUserWithEmailAndPassword(emailOf(sid,1),'123456');
- await fbDb.ref().update({['staff/'+sid]:{name:'Trần Kế Toán',username:'admin',phone:'0900000001',role:'admin',active:true,dept:'Kế toán',uid:c.user.uid,authV:1,createdAt:new Date().toISOString()},['uids/'+c.user.uid]:sid,['login/u-admin']:{sid,v:1},['login/0900000001']:{sid,v:1},'meta/initialized':true,settings:clean(S),perms:clean(DEFAULT_PERMS)});
- await loadMe(c.user);
+ const snapshot={staff:{},staffPhoto:{},uids:{},login:{},shifts:{},meta:{initialized:true},settings:clean(S),perms:clean(DEFAULT_PERMS)},accounts={};
+ const now=new Date().toISOString();
+ function addSeed(rec,photo){
+   const sid='demo-'+rec.phone,au='U-demo-'+rec.phone;
+   const user={...rec,uid:au,authV:1,active:true,mustChange:false,createdAt:now};
+   snapshot.staff[sid]=user;snapshot.uids[au]=sid;
+   snapshot.login[normPhone(user.phone)]={sid,v:1};
+   if(isMgr(user)&&user.username)snapshot.login[ukey(user.username)]={sid,v:1};
+   if(photo)snapshot.staffPhoto[sid]=photo;
+   accounts[emailOf(sid,1)]={uid:au,pw:'123456'};
+   return sid;
+ }
+ addSeed({name:'Trần Kế Toán',username:'admin',phone:'0900000001',role:'admin',dept:'Kế toán'});
  const roles=[['Trưởng BP Nhân sự','hr_head','0900000003','Nhân sự'],['Anh Đạt','dept_head','0900000005','Bếp'],['Chị Thư','hk_head','0900000008','Buồng phòng']];
- let j=0;for(const [name,role,phone,dept] of roles)await DB.put('users',{id:uid(),name,username:'demo_mgr'+(++j),phone,role,active:true,dept,_newPw:'123456',mustChange:false,createdAt:new Date().toISOString()});
+ let j=0;for(const [name,role,phone,dept] of roles)addSeed({name,username:'demo_mgr'+(++j),phone,role,dept});
  const uu=[['Nguyễn Minh An','0900000012',[{dept:'Nhà hàng',unit:'hour',rate:40000,type:'TV'},{dept:'Bảo trì',unit:'hour',rate:45000,type:'TV'},{dept:'Buồng phòng',unit:'hour',rate:50000,type:'TV'},{dept:'Buồng phòng',unit:'room',rate:100000,type:'KH'}]],['Lê Gia Huy','0900000011',[{dept:'Nhà hàng',unit:'hour',rate:40000,type:'TV'}]],['Phạm Hà Vy','0900000006',[{dept:'Buồng phòng',unit:'room',rate:100000,type:'KH'}]],['Trần Gia Linh','0900000007',[{dept:'Buồng phòng',unit:'room',rate:100000,type:'KH'}]]];
- for(const [name,phone,aa] of uu){const wm={};for(const a of aa)if(!wm[a.unit])wm[a.unit]={dept:a.dept,rate:a.rate,type:a.type};const p=wm.hour||wm.room;const id=uid();await DB.put('users',{id,name,username:'demo_staff'+(++j),phone,role:'staff',active:true,dept:p.dept,type:wm.hour?p.type:'KH',rate:p.rate,assignments:aa,workModes:wm,_newPw:'123456',mustChange:false,bank:'MBbank',stk:'DEMO'+j,demo:true,photo:fakeFace(name,'#A14C24'),createdAt:new Date().toISOString()});if(phone==='0900000011'){const day=addDays(today(),-1);await DB.put('shifts',{id:uid(),userId:id,dept:p.dept,rate:p.rate,sk:'7-12',inAt:new Date(day+'T07:00').toISOString(),outAt:new Date(day+'T12:00').toISOString(),demo:true})}}
- await fbAuth.signOut();ME=null;
+ for(const [name,phone,aa] of uu){
+   const wm={};for(const a of aa)if(!wm[a.unit])wm[a.unit]={dept:a.dept,rate:a.rate,type:a.type};const p=wm.hour||wm.room;
+   const sid=addSeed({name,username:'demo_staff'+(++j),phone,role:'staff',dept:p.dept,type:wm.hour?p.type:'KH',rate:p.rate,assignments:aa,workModes:wm,bank:'MBbank',stk:'DEMO'+j,demo:true},fakeFace(name,'#A14C24'));
+   if(phone==='0900000011'){const day=addDays(today(),-1);snapshot.shifts['demo-shift-'+phone]=toShift({id:'demo-shift-'+phone,userId:sid,dept:p.dept,rate:p.rate,sk:'7-12',inAt:new Date(day+'T07:00').toISOString(),outAt:new Date(day+'T12:00').toISOString(),demo:true})}
+ }
+ // All keys are predetermined. Even simultaneous tabs cannot append duplicate identities.
+ // Write accounts first, publish the fully prepared database only after all profiles are built.
+ if(!JSON.parse(ls.getItem('tc_multi2_db')||'{}').meta?.initialized){ls.setItem('tc_multi2_accounts',JSON.stringify(accounts));ls.setItem('tc_multi2_db',JSON.stringify(snapshot))}
+ ME=null;
 }
-pvMain().catch(e=>{console.error(e);$('#app').innerHTML='<div class="wrap"><div class="card">Lỗi khởi động: '+esc(e.message||e)+'</div></div>'});
+pvMain().catch(e=>{console.error(e);$('#app').innerHTML='<div class="wrap"><div class="card">Lỗi khởi động: '+esc(e.message||e)+' <button class="btn ghost" onclick="pvReset()">Làm lại dữ liệu mẫu</button></div></div>'});
 </script>
 </body>
 </html>
