@@ -2148,7 +2148,7 @@ function shiftBoxHTML(){
   return `<div class="sectionT" style="margin:12px 0 6px">Danh sách ca nhân viên chọn khi check in</div>
   <div class="shlist">${SHIFT_ALL.filter(x=>!x[5]).map(([k,a,b,off,dept])=>`<div class="shrow ${off?'off':''}"><b>${shiftLabel(k)}</b><span class="muted sm">${a} – ${b}<br>${esc(scopeText(dept))}</span><span class="tag ${off?'':'ok'}">${off?'Đã ẩn':'Đang dùng'}</span><div class="row" style="gap:4px;justify-content:flex-end"><button class="btn sm ghost" data-act="shEdit" data-k="${esc(k)}">Sửa</button><button class="btn sm ghost" data-act="shToggle" data-k="${esc(k)}">${off?'Hiện lại':'Ẩn'}</button></div></div>`).join('')}</div>
   <div class="row" style="gap:8px;align-items:flex-start;margin-top:8px;flex-wrap:wrap"><div><label>Giờ vào</label><input type="time" id="sh_a" value="08:00" step="300"></div><div><label>Giờ ra</label><input type="time" id="sh_b" value="12:00" step="300"></div><div style="flex:1;min-width:140px"><label>Áp dụng</label>${scopePicker('sh_dept')}</div><button class="btn" data-act="shAdd" style="margin-top:23px">+ Thêm ca</button></div>
-  <p class="muted sm" style="margin:6px 0 0">Thêm, sửa hoặc ẩn ca có hiệu lực ngay. Đổi giờ ca chỉ áp dụng cho lượt check in mới; ca đã chấm giữ nguyên khung giờ.</p>`;
+  <p class="muted sm" style="margin:6px 0 0">Thêm, sửa, ẩn hoặc xóa ca có hiệu lực ngay. Ca đã chấm giữ nguyên khung giờ và tiền công.</p>`;
 }
 function sameTimeConflict(list,a,b,scope,except){
  return list.find(x=>x[0]!==except&&!x[3]&&!x[5]&&x[1]===a&&x[2]===b&&scopeOverlap(x[4],scope));
@@ -2180,9 +2180,9 @@ function shEdit(k){
  const m=modal(`<h3>Sửa ca ${shiftLabel(k)}</h3>
   <div class="grid2"><div><label>Giờ vào</label><input id="sha" type="time" value="${x[1]}"></div><div><label>Giờ ra</label><input id="shb" type="time" value="${x[2]}"></div></div>
   <label>Áp dụng cho bộ phận</label>${scopePicker('shscope',x[4],true)}
-  <p class="muted sm">Đổi giờ ca chỉ áp dụng cho lượt check in mới. Các lượt đã chấm giữ nguyên giờ và lương.</p>
-  <div class="err" id="sherr" role="alert"></div><div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn ghost" data-x="close">Huỷ</button><button class="btn green" id="shsave">Lưu</button></div>`);
- const btn=$('#shsave',m);btn.onclick=async()=>{
+  <p class="muted sm">Đổi giờ hoặc xóa ca chỉ áp dụng cho lượt check in mới. Các lượt đã chấm giữ nguyên giờ và lương.</p>
+  <div class="err" id="sherr" role="alert"></div><div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn danger" id="shdelete">Xóa ca</button><div class="sp"></div><button class="btn ghost" data-x="close">Huỷ</button><button class="btn green" id="shsave">Lưu</button></div>`);
+ const btn=$('#shsave',m),del=$('#shdelete',m),busy=v=>{btn.disabled=v;del.disabled=v};btn.onclick=async()=>{
   const a=$('#sha',m).value,b=$('#shb',m).value,scope=readScope($('#shscope',m)),err=$('#sherr',m);
   if(!a||!b||b<=a)return err.textContent='Giờ ra phải sau giờ vào.';
   if(scope===null)return err.textContent='Chọn ít nhất một bộ phận hoặc Tất cả bộ phận.';
@@ -2190,7 +2190,16 @@ function shEdit(k){
   if(!old[3]&&sameTimeConflict(next,a,b,scope,k))return err.textContent='Ca cùng giờ đã áp dụng cho một bộ phận trong danh sách chọn.';
   if(a===old[1]&&b===old[2])old[4]=scope;
   else{const hidden=!!old[3];old[3]=true;old[5]=true;next.push([shiftKey(next,a,b),a,b,hidden,scope,false])}
-  btn.disabled=true;if(await saveShifts('Đã lưu ca '+hLab(a)+'–'+hLab(b),next))m.close();else btn.disabled=false;
+  busy(true);if(await saveShifts('Đã lưu ca '+hLab(a)+'–'+hLab(b),next))m.close();else busy(false);
+ };
+ del.onclick=async()=>{
+  if(!isTop()||btn.disabled)return;
+  const err=$('#sherr',m),next=SHIFT_ALL.map(y=>y.slice()),old=next.find(y=>y[0]===k);
+  if(!old||old[5])return err.textContent='Ca đã thay đổi. Vui lòng mở lại.';
+  if(!old[3]&&SHIFT_LIST.length<=1)return err.textContent='Phải còn ít nhất 1 ca đang dùng.';
+  if(!confirm('Xóa ca '+shiftLabel(k)+' khỏi danh sách? Nhân sự sẽ không chọn được ca này nữa. Các lượt đã chấm và tiền công vẫn giữ nguyên. Nếu muốn dùng lại ca, hãy thêm ca mới.'))return;
+  old[3]=true;old[5]=true; // lưu định nghĩa cũ để giữ nguyên lịch sử, kể cả ca mặc định
+  busy(true);if(await saveShifts('Đã xóa ca '+shiftLabel(k),next))m.close();else busy(false);
  };
 }
 function shToggle(k){
