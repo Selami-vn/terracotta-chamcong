@@ -7,7 +7,7 @@
   window.__LS=LS;
   const load=(k,d)=>{try{return JSON.parse(LS.getItem(k))??d}catch(e){return d}};
   const save=(k,v)=>LS.setItem(k,JSON.stringify(v));
-  let tree=load('mock_db',{});window.addEventListener('storage',e=>{if(e.key==='mock_db')tree=load('mock_db',{})});
+  let tree=load('xt0101_db',{});window.addEventListener('storage',e=>{if(e.key==='xt0101_db')tree=load('xt0101_db',{})});
   const listeners=[];
   const parts=p=>String(p||'').split('/').filter(Boolean);
   const getAt=p=>{let n=tree;for(const k of parts(p)){if(n==null||typeof n!=='object')return null;n=n[k]}return n===undefined?null:n};
@@ -15,7 +15,7 @@
   const prune=o=>{if(o&&typeof o==='object'){for(const k of Object.keys(o)){o[k]=prune(o[k]);if(o[k]===null||o[k]===undefined||(typeof o[k]==='object'&&!Object.keys(o[k]).length))delete o[k]}}return o};
   const setAt=(p,v)=>{if(parts(p).some(k=>/[.#$\[\]]/.test(k)))throw new Error('invalid key in path /'+p);v=sv(v);const ps=parts(p);if(!ps.length){tree=v||{};return}let n=tree;for(let i=0;i<ps.length-1;i++){if(n[ps[i]]==null||typeof n[ps[i]]!=='object')n[ps[i]]={};n=n[ps[i]]}
     if(v===null||v===undefined)delete n[ps[ps.length-1]];else n[ps[ps.length-1]]=JSON.parse(JSON.stringify(v))};
-  const commit=()=>{prune(tree);save('mock_db',tree);listeners.forEach(l=>setTimeout(()=>l.cb(snap(getAt(l.path))),0))};
+  const commit=()=>{prune(tree);save('xt0101_db',tree);listeners.forEach(l=>setTimeout(()=>l.cb(snap(getAt(l.path))),0))};
   const snap=v=>({val:()=>v==null?null:JSON.parse(JSON.stringify(v)),exists:()=>v!=null});
   const delay=()=>new Promise(r=>setTimeout(r,5));
   let pushN=0;
@@ -33,11 +33,11 @@
       on(ev,cb){listeners.push({path,cb});setTimeout(()=>cb(snap(getAt(path))),0);return cb},
       off(ev,cb){const i=listeners.findIndex(l=>l.cb===cb);if(i>=0)listeners.splice(i,1)}};
   }
-  const accounts=()=>load('mock_accounts',{});
+  const accounts=()=>load('xt0101_accounts',{});
   function makeAuth(appName){
-    const curKey='mock_cur_'+appName+((location.hash.match(/^#pv-([a-z0-9]+)/)||[])[1]||'');let persist=true;
+    const curKey='xt0101_cur_'+appName+((location.hash.match(/^#pv-([a-z0-9]+)/)||[])[1]||'');let persist=true;
     const mkUser=e=>{const a=accounts()[e];if(!a)return null;return {uid:a.uid,email:e,
-      async updatePassword(pw){if(pw.length<6)throw {code:'auth/weak-password',message:'weak'};const ac=accounts();ac[e].pw=pw;save('mock_accounts',ac)},
+      async updatePassword(pw){if(pw.length<6)throw {code:'auth/weak-password',message:'weak'};const ac=accounts();ac[e].pw=pw;save('xt0101_accounts',ac)},
       async reauthenticateWithCredential(c){if(accounts()[e].pw!==c.password)throw {code:'auth/wrong-password',message:'wrong'}}}};
     const auth={get currentUser(){const e=persist?load(curKey,null):auth._mem;return e?mkUser(e):null},_mem:null,
       async setPersistence(p){persist=p!=='NONE'},
@@ -45,7 +45,7 @@
       onAuthStateChanged(cb){setTimeout(()=>cb(auth.currentUser),0);return ()=>{}},
       async signInWithEmailAndPassword(e,pw){await delay();const a=accounts()[e];if(!a||a.pw!==pw)throw {code:'auth/invalid-credential',message:'invalid'};auth._set(e);return {user:mkUser(e)}},
       async createUserWithEmailAndPassword(e,pw){await delay();const ac=accounts();if(ac[e])throw {code:'auth/email-already-in-use',message:'in use'};if(pw.length<6)throw {code:'auth/weak-password',message:'weak'};
-        ac[e]={uid:'U'+Math.random().toString(36).slice(2,12),pw};save('mock_accounts',ac);auth._set(e);return {user:mkUser(e)}},
+        ac[e]={uid:'U'+Math.random().toString(36).slice(2,12),pw};save('xt0101_accounts',ac);auth._set(e);return {user:mkUser(e)}},
       async signOut(){if(persist)LS.removeItem(curKey);else auth._mem=null}};
     return auth;
   }
@@ -503,11 +503,13 @@ const DB={
   }
 };
 /* Ảnh chấm công tải sau khi bảng hiện ra, cho nhanh */
-const BLANK='data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+const BLANK='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'; // ảnh trống hợp lệ (ảnh cũ bị hỏng nên hiện biểu tượng ảnh vỡ)
 const thumbImg=(s,k)=>`<img class="thumb" data-ph="${s.id}|${k}" src="${PH['s:'+s.id+':'+k]||BLANK}" data-act="viewShift" data-id="${s.id}" alt="">`;
 async function fillPhotos(root=document){
   const imgs=[...root.querySelectorAll('img[data-ph]')].filter(i=>i.src===BLANK||i.src.endsWith('R0lGODlhAQABAAAAACw='));
   const ids=[...new Set(imgs.map(i=>i.dataset.ph.split('|')[0]))];
+  // ảnh trước đó chưa có (vd nhân viên vừa check out): bỏ bộ nhớ tạm để tải lại
+  for(const i of imgs){const [id,k]=i.dataset.ph.split('|');if(PH['s:'+id+':'+k]===null)delete PH['s:'+id+':in']}
   for(let i=0;i<ids.length;i+=6)await Promise.all(ids.slice(i,i+6).map(id=>DB.shiftPhotos(id).catch(()=>({}))));
   imgs.forEach(i=>{const [id,k]=i.dataset.ph.split('|');const v=PH['s:'+id+':'+k];if(v&&i.isConnected)i.src=v});
 }
@@ -2654,14 +2656,14 @@ async function pvLogin(role){
 async function pvMain(){
   if(PV_ROLE){ // khung bên trong: tự đăng nhập theo vai
     document.getElementById('pvbar').remove();
-    await previewBoot();await init();await pvLogin(PV_ROLE);
-    let _t;window.addEventListener('storage',e=>{if(e.key!=='mock_db')return;clearTimeout(_t);_t=setTimeout(()=>{if(document.querySelector('.mback')||!ME)return;try{isMgr(ME)?renderAdmin():renderStaff()}catch(x){}},700)});
+    pvStubs();await previewBoot();await init();await pvLogin(PV_ROLE);
+    let _t;window.addEventListener('storage',e=>{if(e.key!=='xt0101_db')return;clearTimeout(_t);_t=setTimeout(()=>{if(document.querySelector('.mback')||!ME)return;try{isMgr(ME)?renderAdmin():renderStaff()}catch(x){}},700)});
     return;
   }
   // trang ngoài: dựng dữ liệu mẫu 1 lần rồi mở 2 khung
   document.body.classList.add('pvshell');document.getElementById('pvbar').remove();
   document.getElementById('app').innerHTML='<div class="pvs-wait">Đang dựng dữ liệu mẫu, chờ khoảng 15–20 giây…</div>';
-  const PV_VER='20270101163358';if(window.__LS.getItem('pv_ver')!==PV_VER){['mock_db','mock_accounts'].forEach(k=>window.__LS.removeItem(k));try{Object.keys(localStorage).filter(k=>k.startsWith('mock_cur_')).forEach(k=>window.__LS.removeItem(k))}catch(e){}window.__LS.setItem('pv_ver',PV_VER)}
+  const PV_VER='20270101164349';if(window.__LS.getItem('pv_ver')!==PV_VER){['xt0101_db','xt0101_accounts'].forEach(k=>window.__LS.removeItem(k));try{Object.keys(localStorage).filter(k=>k.startsWith('xt0101_cur_')).forEach(k=>window.__LS.removeItem(k))}catch(e){}window.__LS.setItem('pv_ver',PV_VER)}
   await previewBoot();try{await fbAuth.signOut()}catch(e){}
   const cur={web:'vy',app:'son'};
   const frame=(side)=>{const f=document.createElement('iframe');f.className='pvs-frame';f.allow='camera; geolocation';f.src=location.pathname+'#pv-'+cur[side]+'-'+Date.now();return f};
@@ -2677,9 +2679,17 @@ async function pvMain(){
 }
 
 function pvToggle(){const e=document.getElementById('pvacc');e.style.display=e.style.display==='none'?'block':'none'}
-function pvReset(){['mock_db','mock_accounts','mock_cur_[DEFAULT]','mock_cur_sec'].forEach(k=>window.__LS.removeItem(k));location.reload()}
+function pvReset(){['xt0101_db','xt0101_accounts','xt0101_cur_[DEFAULT]','xt0101_cur_sec'].forEach(k=>window.__LS.removeItem(k));location.reload()}
 // Khung xem thử chặn hộp thoại của trình duyệt: tự đồng ý, lý do để trống, thông báo hiện dạng toast
 window.confirm=()=>true;window.prompt=(m,d)=>d==null?'':d;window.alert=m=>{try{toast(String(m))}catch(e){}};
+/* Xem thử: không dùng camera/vị trí thật. Camera trả ảnh mẫu có đóng dấu như ảnh thật, vị trí luôn trong khu resort. */
+const PV_COLORS=['#00AC82','#F05F22','#A14C24','#3a7ca5','#7a5ea8','#c08a1e'];
+const pvShot=(name,label,at)=>fakeFace(name||'Nhân viên',PV_COLORS[(name||'').length%PV_COLORS.length],label,at?new Date(at):new Date());
+function pvStubs(){
+  window.openCamera=async(o={})=>{const at=new Date();toast('Xem thử: dùng ảnh mẫu thay cho camera');return {img:pvShot((ME&&ME.name)||o.name,o.label||'ẢNH',at),at:at.toISOString()}};
+  window.getPos=async()=>({lat:11.8943+0.0006,lng:108.4386+0.0005,acc:12});
+  window.checkLocation=async()=>({ok:true,geo:{lat:11.8943+0.0006,lng:108.4386+0.0005,acc:12}});
+}
 async function previewBoot(){
   firebase.initializeApp(FB_CONFIG);fbAuth=firebase.auth();fbDb=firebase.database();
   if(await val('meta/initialized'))return;
@@ -2687,7 +2697,7 @@ async function previewBoot(){
   S.geoOn=true;S.geoMode='warn';S.geoLat=11.8943;S.geoLng=108.4386;S.geoRadius=300;S.capOn=true;
   const sid=uid(),c=await fbAuth.createUserWithEmailAndPassword(emailOf(sid,1),'123456');
   await fbDb.ref().update({['staff/'+sid]:{name:'Trần Kế Toán',username:'admin',phone:'0900000001',role:'admin',active:true,dept:'Kế toán',uid:c.user.uid,authV:1,createdAt:new Date().toISOString()},
-    ['uids/'+c.user.uid]:sid,['login/u-admin']:{sid,v:1},['login/0900000001']:{sid,v:1},'meta/initialized':true,settings:clean(S),perms:clean({...DEFAULT_PERMS,hr:{att_v:true,att_e:true,att_a:true,rqs_e:true,rqp_e:true,pay_v:true,staff_v:true,staff_a:true,staff_e:true}})});
+    ['uids/'+c.user.uid]:sid,['login/u-admin']:{sid,v:1},['login/0900000001']:{sid,v:1},settings:clean(S),perms:clean({...DEFAULT_PERMS,hr:{att_v:true,att_e:true,att_a:true,rqs_e:true,rqp_e:true,pay_v:true,staff_v:true,staff_a:true,staff_e:true}})});
   await loadMe(c.user);
   await makeDemo();
   const used=new Set((await DB.all('users')).map(u=>u.username));
@@ -2714,18 +2724,28 @@ async function previewBoot(){
     await DB.put('users',{id,name,username:makeUsername(name,used),role:'staff',type:'TV',active:true,dept:'Nhà hàng',rate:40000,bank:'MBbank',stk:'0000'+phone.slice(-4),phone,_newPw:'123456',mustChange:false,createdAt:new Date().toISOString()})}
   const [SON,NGA,DIEM]=tv,VY='Võ Thị Kim Vy';
   const P={pin:true,dept:'Nhà hàng',workType:'TV',payVersion:2,createdAt:new Date().toISOString()};
+  // chọn ca đang diễn ra lúc mở trang xem thử, giờ vào = đầu ca (lệch vài phút) để số liệu tự nhiên
+  const nowHm=hm(new Date()),agoHm=hm(new Date(Date.now()-60*60e3));
+  const cover=SHIFT_LIST.filter(x=>x[1]<=agoHm&&x[2]>nowHm).sort((x,y)=>y[1].localeCompare(x[1]));
+  const atT=(t,dm)=>{const [h,m]=t.split(':').map(Number);const d=new Date();d.setHours(h,m-dm,0,0);return d.toISOString()};
+  const CA1=cover[0]||null,CA2=cover[cover.length-1]||null;
+  const inFor=(ca,dm,fb)=>ca?atT(ca[1],dm):ago(fb);const skOf=(ca)=>ca?ca[0]:(SHIFT_LIST.find(x=>x[2]>nowHm)||SHIFT_LIST[SHIFT_LIST.length-1])[0];
+  const skFor=()=>skOf(CA1);
+  const PHS={};const ph=(id,name,inAt,outAt)=>{PHS['shiftPhoto/'+id+'/in']=pvShot(name,'CHECK IN',inAt);if(outAt)PHS['shiftPhoto/'+id+'/out']=pvShot(name,'CHECK OUT',outAt)};
   // Sơn: đang làm, sáng nay bị sửa tiền công ngày lễ (đúng lỗi hôm nay) → thử Check out
-  const s1=uid(),in1=ago(4*H);
-  await DB.put('shifts',{id:s1,userId:SON,inAt:in1,rate:60000,sk:'7-15',allowOver:false,...P,editedBy:VY,editedAt:ago(2*H),editNote:'Làm ngày lễ 01/01/2027',orig:{inAt:in1,sk:'7-15'},hist:[{by:VY,at:ago(2*H),note:'Làm ngày lễ 01/01/2027',from:{inAt:in1,sk:'7-15',rate:40000,ov:false,dept:'Nhà hàng'},to:{inAt:in1,sk:'7-15',rate:60000,ov:false,dept:'Nhà hàng'}}]});
+  const s1=uid(),in1=inFor(CA1,4,3*H);
+  await DB.put('shifts',{id:s1,userId:SON,inAt:in1,rate:60000,sk:skFor(in1),allowOver:false,...P,editedBy:VY,editedAt:ago(2*H),editNote:'Làm ngày lễ 01/01/2027',orig:{inAt:in1,sk:skFor(in1)},hist:[{by:VY,at:ago(2*H),note:'Làm ngày lễ 01/01/2027',from:{inAt:in1,sk:skFor(in1),rate:40000,ov:false,dept:'Nhà hàng'},to:{inAt:in1,sk:skFor(in1),rate:60000,ov:false,dept:'Nhà hàng'}}]});
   // Nga: đang làm + báo lỗi kiểu cũ (không ca, không ảnh) + ca hôm qua chọn nhầm ca
-  const s2=uid();await DB.put('shifts',{id:s2,userId:NGA,inAt:ago(6*H),rate:40000,sk:'6-14',...P});
+  const s2=uid(),in2=inFor(CA2,9,3*H);await DB.put('shifts',{id:s2,userId:NGA,inAt:in2,rate:40000,sk:skOf(CA2),...P});
   await DB.put('requests',{id:uid(),userId:NGA,type:'shift',support:true,category:'Check out',note:'Tôi chưa lưu được Check out.',screen:'Chấm công',status:'pending',createdAt:ago(40*60e3)});
-  await DB.put('shifts',{id:uid(),userId:NGA,inAt:Y(7,0),outAt:Y(14,17),rate:40000,sk:'7-12',...P,pout:true});
+  const s5=uid();await DB.put('shifts',{id:s5,userId:NGA,inAt:Y(7,0),outAt:Y(14,17),rate:40000,sk:'7-12',...P,pout:true});
   // Diễm: yêu cầu kiểu cũ "Làm thêm giờ" (giờ đề nghị y như app ghi) + ca hôm nay đã được QL chốt giờ ra
   const s3=uid();await DB.put('shifts',{id:s3,userId:DIEM,inAt:Y(7,3),outAt:Y(22,13),rate:40000,sk:'7-15',...P,pout:true});
   await DB.put('requests',{id:uid(),userId:DIEM,type:'shift',shiftId:s3,shiftDate:Y(7,3),current:{inAt:Y(7,3),outAt:Y(22,13)},proposed:{inAt:Y(7,3),outAt:Y(22,13)},note:'Làm thêm giờ',status:'pending',createdAt:Y(22,14)});
-  const s4=uid(),in4=ago(5*H),out4=ago(30*60e3);await DB.put('shifts',{id:s4,userId:DIEM,inAt:in4,outAt:out4,rate:40000,sk:'7-15',...P,editedBy:VY,editedAt:ago(25*60e3),editNote:'Chốt giờ ra theo trưởng ca',orig:{inAt:in4,outAt:null,sk:'7-15'},hist:[{by:VY,at:ago(25*60e3),note:'Chốt giờ ra theo trưởng ca',from:{inAt:in4,outAt:null,sk:'7-15',ov:false,rate:40000,dept:'Nhà hàng'},to:{inAt:in4,outAt:out4,sk:'7-15',ov:false,rate:40000,dept:'Nhà hàng'}}]});
+  const s4=uid(),in4=ago(5*H),out4=ago(30*60e3);ph(s1,'Phan Ngọc Sơn',in1);ph(s2,'Nguyễn Thị Nga',in2);ph(s5,'Nguyễn Thị Nga',Y(7,0),Y(14,17));ph(s3,'Trương Thị Hoài Diễm',Y(7,3),Y(22,13));ph(s4,'Trương Thị Hoài Diễm',in4);await DB.put('shifts',{id:s4,userId:DIEM,inAt:in4,outAt:out4,rate:40000,sk:'7-15',...P,editedBy:VY,editedAt:ago(25*60e3),editNote:'Chốt giờ ra theo trưởng ca',orig:{inAt:in4,outAt:null,sk:'7-15'},hist:[{by:VY,at:ago(25*60e3),note:'Chốt giờ ra theo trưởng ca',from:{inAt:in4,outAt:null,sk:'7-15',ov:false,rate:40000,dept:'Nhà hàng'},to:{inAt:in4,outAt:out4,sk:'7-15',ov:false,rate:40000,dept:'Nhà hàng'}}]});
+  await fbDb.ref().update(PHS);
   const st=await val('staff');const up={};for(const k in st)up['staff/'+k+'/mustChange']=false;await fbDb.ref().update(up);
+  await fbDb.ref('meta/initialized').set(true);
   await fbAuth.signOut();ME=null;
   const _pa=document.getElementById('pvacc');if(_pa)_pa.style.display='block';
 }
