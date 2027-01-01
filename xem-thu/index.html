@@ -960,7 +960,7 @@ async function renderStaff(){
   const open=mine.find(s=>!s.outAt);
   if(STAB==='home')TIMER=setInterval(()=>{const c=$('#clock');if(c)c.textContent=hms(new Date());const e=$('#elapsed');if(e&&open)e.textContent=dur(new Date()-new Date(open.inAt))},1000);
 }
-const reqTag=r=>r.status==='pending'?'<span class="tag open">'+(r.support?'Chờ hỗ trợ':'Chờ duyệt')+'</span>':r.status==='approved'?'<span class="tag ok">'+(r.support?'Đã xử lý':'Đã duyệt')+'</span>':'<span class="tag warn">Từ chối</span>';
+const reqTag=r=>r.status==='pending'?'<span class="tag open">'+(r.support?'Chờ hỗ trợ':'Chờ duyệt')+'</span>':r.status==='approved'?'<span class="tag ok">'+(r.support?'Đã xử lý':'Đã duyệt')+'</span>':(r.askMore?'<span class="tag warn">Cần bổ sung</span>':'<span class="tag warn">Từ chối</span>');
 function supportLink(){return '<div class="row muted sm" style="justify-content:center;gap:6px;margin:10px 0 2px;flex-wrap:wrap"><span>Gặp lỗi hoặc chưa rõ thao tác?</span><button class="btn ghost sm" data-act="reqSupport">Báo lỗi / Cần hỗ trợ</button></div>'}
 function supportHistory(reqs){const rs=reqs.filter(r=>r.support);return rs.length?`<div class="sectionT">Báo lỗi / hỗ trợ gần đây</div>${rs.slice(0,3).map(r=>`<div class="scard"><div class="row"><b>${esc(r.category||'Khác')}</b><div class="sp"></div>${reqTag(r)}</div><div class="muted sm">Gửi ${hm(r.createdAt)} ${dmy(r.createdAt)}</div><div class="sm" style="overflow-wrap:anywhere">${esc(r.note||'')}</div>${r.decisionNote?`<div class="hint" style="margin-top:6px">Quản lý: ${esc(r.decisionNote)}</div>`:''}</div>`).join('')}`:''}
 function shiftCard(s,reqs,canReport){
@@ -1000,6 +1000,9 @@ function staffHome(mine,reqs){
     ${(()=>{const c=!open&&mine.find(needRealOut);return c?`<div class="card" style="border:1.5px solid #e8a33d;background:#fff8ec"><div class="b">🚪 Quản lý đã chốt giờ ra lúc ${hm(c.outAt)}</div>
       <div class="sm" style="margin:4px 0 10px">Ca ${dm(c.inAt)} vào ${hm(c.inAt)} đã được quản lý chốt giờ ra. Khi bạn ra về, chụp ảnh để <b>ghi lại giờ về thực tế</b>. Giờ tính lương vẫn theo quản lý chốt.</div>
       <button class="btn orange bigbtn" data-act="realout" data-id="${c.id}">📸 Chụp ảnh ghi giờ về thực tế</button></div>`:''})()}
+    ${reqs.filter(r=>r.askMore&&!reqs.some(x=>x.resendOf===r.id)&&Date.now()-new Date(r.decidedAt||r.createdAt)<14*86400e3).map(r=>{const sh=r.shiftId&&mine.find(x=>x.id===r.shiftId);return `<div class="card" style="border:1.5px solid #e8a33d;background:#fff8ec"><div class="b">📝 Quản lý cần bạn bổ sung báo lỗi ${esc(r.category||'')}</div>
+      <div class="sm" style="margin:4px 0 6px">Báo lỗi gửi lúc ${hm(r.createdAt)} ${dm(r.createdAt)}${sh?' · ca '+dm(sh.inAt)+' vào '+hm(sh.inAt):''}.</div>${r.decisionNote?`<div class="hint" style="margin-bottom:10px">Quản lý: ${esc(r.decisionNote)}</div>`:''}
+      <button class="btn orange bigbtn" data-act="resend" data-id="${r.id}">Gửi lại báo lỗi kèm bằng chứng</button></div>`}).join('')}
     <div class="sectionT">Ca gần đây</div>
     ${mine.length?mine.slice(0,5).map(s=>shiftCard(s,reqs,true)).join(''):'<p class="muted">Chưa có ca làm nào. Bấm nút Check in khi bắt đầu ca.</p>'}
     ${mine.length>5?'<button class="btn ghost" style="width:100%" data-act="stab" data-tab="pay">Xem tất cả trong Lương của tôi</button>':''}
@@ -1159,7 +1162,7 @@ async function reqSupport(category='',prefill='',ev=null){
     if(!note)return fail('Vui lòng mô tả vấn đề.');
     const isCk=category==='Check in'||category==='Check out',isOut=category==='Check out';sync();
     const sh=curShift(),shiftId=sh?sh.id:undefined;
-    const rec=clean({id:uid(),userId:ME.id,type:'shift',support:true,category,note:note.slice(0,1000),screen,status:'pending',createdAt:new Date().toISOString(),shiftId,shiftDate:sh?sh.inAt:undefined});
+    const rec=clean({id:uid(),userId:ME.id,type:'shift',support:true,category,note:note.slice(0,1000),screen,status:'pending',createdAt:new Date().toISOString(),shiftId,shiftDate:sh?sh.inAt:undefined,resendOf:ev&&ev.resendOf||undefined});
     if(isCk){
       if(isOut&&!sh)return fail('Chọn lượt làm bị lỗi check out.');
       if(!cfWhy&&!(ev&&ev.img))return fail('Vui lòng bấm "📸 Chụp ảnh xác nhận" để quản lý biết bạn đang có mặt. Không chụp được thì bấm "Không chụp được ảnh?".');
@@ -1240,6 +1243,9 @@ async function reqShift(id){
     m.close();toast('Đã gửi, chờ quản lý duyệt');renderStaff();
   };
 }
+async function reqResend(id){const r=(await DB.mine('requests').catch(()=>[])).find(x=>x.id===id);if(!r)return;
+  let sid=r.shiftId;if(!sid){const sh=(await DB.mine('shifts').catch(()=>[])).filter(x=>new Date(x.inAt)<=new Date(r.createdAt)&&new Date(r.createdAt)-new Date(x.inAt)<20*3600e3).sort(byInDesc)[0];sid=sh&&sh.id}
+  reqSupport(r.category,'',{shiftId:sid||undefined,resendOf:r.id})}
 async function reqCancel(id){const r=await DB.get('requests',id);if(r&&r.userId===ME.id&&r.status==='pending'&&confirm('Huỷ yêu cầu này?')){await DB.del('requests',id);renderStaff()}}
 
 /* ---- Cài app vào điện thoại (PWA) ---- */
@@ -1312,9 +1318,10 @@ function evidHTML(r,S2,U){
     let act='';
     if(r.category==='Check out'&&rel&&r.status==='pending'){
       if(rel.outAt)act=`<span class="muted sm">Ca đã có giờ ra ${hm(rel.outAt)}${rel.pout?' (nhân viên tự check out)':''}.</span>`;
-      else if(CAN.editShift()&&CAN.decide(r))act=`<button class="btn ghost sm" data-act="reqUseTime" data-id="${r.id}">Dùng ${hm(sent)} (giờ điện thoại) làm giờ ra</button>`;
+      else if(CAN.editShift()&&CAN.decide(r))act=`<button class="btn ghost sm" data-act="reqUseTime" data-id="${r.id}">Đã xác nhận với trưởng BP: dùng ${hm(sent)}</button>`;
     }
-    return `<div class="evbox evwarn"><span class="tag" style="background:#fde2e0;color:#b3261e">⚠ Không có ảnh/định vị</span> <span class="muted sm">Giờ gửi ${hms(sent)} là giờ trên điện thoại, không có bằng chứng có mặt. (gửi từ bản app cũ)</span>${dup?' <span class="tag warn">Trùng báo lỗi lúc '+hm(dup.createdAt)+'</span>':''}
+    if(r.status==='pending'&&CAN.decide(r))act+=` <button class="btn orange sm" data-act="reqAskMore" data-id="${r.id}">Yêu cầu bổ sung bằng chứng</button>`;
+    return `<div class="evbox evwarn"><span class="tag" style="background:#fde2e0;color:#b3261e">⚠ Không có ảnh/định vị</span> <span class="muted sm">Giờ gửi ${hms(sent)} là giờ trên điện thoại, không có bằng chứng có mặt. (gửi từ bản app cũ)</span><div class="sm" style="margin-top:4px">Nên bấm <b>Yêu cầu bổ sung bằng chứng</b>: nhân viên gửi lại theo cách mới (chụp ảnh tại resort, hoặc khai giờ thực tế và tên trưởng BP xác nhận). Nếu đã hỏi trưởng BP thì có thể ghi giờ ngay.</div>${dup?' <span class="tag warn">Trùng báo lỗi lúc '+hm(dup.createdAt)+'</span>':''}
       ${rel?`<div class="sm" style="margin-top:4px">Ca liên quan: <b>${rel.sk?'Ca '+shiftLabel(rel.sk):'chưa chọn ca'}</b> · ${esc(rel.dept||'')} · vào ${hm(rel.inAt)} ${dm(rel.inAt)} · ${rel.outAt?'ra '+hm(rel.outAt):'<b>chưa check out</b>'}${rel.outAt?'':' · khung ca đến '+hm(shiftInfo(rel).cap)}</div>`:'<div class="muted sm">Không tìm thấy ca liên quan.</div>'}
       ${act?`<div class="row" style="justify-content:flex-end;margin-top:6px">${rel?`<button class="btn ghost sm" data-act="viewShift" data-id="${rel.id}">Xem ca</button>`:''}${act}</div>`:''}</div>`}
   const e=r.evid,at=isoT(e.at),img=PH['r:'+r.id],u=U[r.userId]||{};
@@ -1351,6 +1358,14 @@ function evidHTML(r,S2,U){
       ${flags.map(f=>`<span class="tag warn">⚠ ${esc(f)}</span>`).join(' ')}</div></div>
     ${act?`<div class="row" style="justify-content:flex-end;margin-top:6px">${act}</div>`:''}</div>`;
 }
+/* Báo lỗi thiếu bằng chứng: trả về cho nhân viên gửi lại theo cách mới (ảnh tại resort, hoặc giờ thực tế + người xác nhận) */
+async function reqAskMore(id){
+  const r=await DB.get('requests',id);if(!r||r.status!=='pending')return;
+  if(!CAN.decide(r))return alert('Bạn chưa được phân quyền xử lý báo lỗi.');
+  const note=prompt('Nhắn nhân viên cần bổ sung gì (có thể để trống):','Vui lòng gửi lại báo lỗi: chụp ảnh nếu đang ở resort, hoặc ghi giờ ra thực tế và tên trưởng bộ phận xác nhận.');if(note===null)return;
+  Object.assign(r,{status:'rejected',askMore:true,decidedBy:ME.name,decidedAt:new Date().toISOString(),decisionNote:note.trim().slice(0,1000)||'Vui lòng gửi lại báo lỗi kèm bằng chứng.'});
+  try{await DB.put('requests',r);toast('Đã yêu cầu nhân viên bổ sung');renderAdmin()}catch(e){alert('Chưa lưu được. Vui lòng thử lại.')}
+}
 /* 1 nút: ghi giờ ra (hoặc tạo ca vào) đúng giờ máy chủ của báo lỗi, ảnh báo lỗi thành ảnh chấm công, ghi lịch sử sửa */
 async function reqUseTime(id){
   const r=await DB.get('requests',id);if(!r||r.status!=='pending')return;
@@ -1358,7 +1373,10 @@ async function reqUseTime(id){
   let e=r.evid,phone=false,cf=r.confirm;
   if(cf){if(r.category!=='Check out'||!r.shiftId)return alert('Báo lỗi này cần sửa ca thủ công sau khi xác nhận.');e={kind:'out',at:cf.real,shiftId:r.shiftId,redo:true}}
   else if(e&&S.geoOn&&(!e.geo||!geoInside(e.geo)))return alert('Ảnh chụp ngoài khu hoặc không có vị trí. Xác nhận với trưởng bộ phận rồi bấm Sửa ca.');
+  let phWho='';
   if(!e){if(r.category!=='Check out')return;phone=true;
+    phWho=(prompt('Giờ '+hm(r.createdAt)+' là giờ trên điện thoại, không có ảnh hay định vị.\nBạn đã xác nhận với ai? (VD: Chị Vy, Trưởng BP Nhà hàng)','')||'').trim();
+    if(phWho.length<3)return alert('Cần ghi tên trưởng bộ phận hoặc quản lý đã xác nhận giờ ra.');
     const all=await DB.all('shifts'),rel=(r.shiftId&&all.find(x=>x.id===r.shiftId))||all.filter(x=>x.userId===r.userId&&new Date(x.inAt)<=new Date(r.createdAt)&&new Date(r.createdAt)-new Date(x.inAt)<20*3600e3).sort((a,b)=>b.inAt.localeCompare(a.inAt))[0];
     if(!rel)return alert('Không tìm thấy ca liên quan.');e={kind:'out',at:r.createdAt,shiftId:rel.id}}
   const at=isoT(e.at),img=phone||cf?null:(PH['r:'+id]||(await val('requestPhoto/'+id).catch(()=>null)));
@@ -1378,7 +1396,7 @@ async function reqUseTime(id){
     else if(!confirm(phone?`Ghi giờ ra ${hm(at)} ${dm(at)} cho ${u.name}?\n⚠ Đây là giờ trên điện thoại của nhân viên lúc gửi báo lỗi, KHÔNG có ảnh hay định vị. Chỉ dùng khi bạn đã xác nhận họ có mặt.`:`Ghi giờ ra ${hm(at)} ${dm(at)} cho ${u.name}?\nẢnh báo lỗi sẽ dùng làm ảnh check out (vị trí: ${geoTxt}).`))return;
     if(!s.orig)s.orig={inAt:s.inAt,outAt:s.outAt,sk:s.sk||null};
     const before=shSnap(s);s.outAt=at;if(img)s.outPhoto=img;if(e.geo)s.outGeo=e.geo;
-    logEdit(s,before,cf?`Theo báo lỗi check out: nhân viên khai giờ ra ${hm(at)} ${dm(at)} (${CF_WHY[cf.why]||''}), ${cf.who} xác nhận, ${ME.name} ghi`:e.redo?`Theo báo lỗi check out sai của nhân viên (lần trước ra lúc ${hm(isoT(e.prevOut))}): ảnh xác nhận máy chủ ghi ${hms(at)}, vị trí ${geoTxt}`:phone?`Theo báo lỗi check out của nhân viên: giờ điện thoại ${hms(at)}, không có ảnh/định vị`:`Theo báo lỗi check out của nhân viên: máy chủ ghi ${hms(at)}, có ảnh, vị trí ${geoTxt}`);
+    logEdit(s,before,cf?`Theo báo lỗi check out: nhân viên khai giờ ra ${hm(at)} ${dm(at)} (${CF_WHY[cf.why]||''}), ${cf.who} xác nhận, ${ME.name} ghi`:e.redo?`Theo báo lỗi check out sai của nhân viên (lần trước ra lúc ${hm(isoT(e.prevOut))}): ảnh xác nhận máy chủ ghi ${hms(at)}, vị trí ${geoTxt}`:phone?`Theo báo lỗi check out của nhân viên: giờ điện thoại ${hms(at)}, không có ảnh/định vị, ${phWho} xác nhận, ${ME.name} ghi`:`Theo báo lỗi check out của nhân viên: máy chủ ghi ${hms(at)}, có ảnh, vị trí ${geoTxt}`);
     await DB.put('shifts',s);
   }else{
     if(!CAN.addShift())return alert('Cần quyền Thêm ca thủ công.');
@@ -1391,7 +1409,7 @@ async function reqUseTime(id){
     logEdit(rec,null,`Tạo ca theo báo lỗi check in của nhân viên: máy chủ ghi ${hms(at)}, có ảnh, vị trí ${geoTxt}`);
     await DB.put('shifts',rec);
   }
-  Object.assign(r,{status:'approved',decidedBy:ME.name,decidedAt:new Date().toISOString(),decisionNote:(e.kind==='out'?'Đã ghi giờ ra ':'Đã tạo ca vào lúc ')+hm(at)+' '+dm(at)+(cf?' sau khi xác nhận với '+cf.who:' theo báo lỗi của bạn')+'.'});
+  Object.assign(r,{status:'approved',decidedBy:ME.name,decidedAt:new Date().toISOString(),decisionNote:(e.kind==='out'?'Đã ghi giờ ra ':'Đã tạo ca vào lúc ')+hm(at)+' '+dm(at)+(cf?' sau khi xác nhận với '+cf.who:phone?' sau khi xác nhận với '+phWho:' theo báo lỗi của bạn')+'.'});
   await DB.put('requests',r);
   if(e.kind==='out'){ // đóng luôn các báo lỗi check out trùng của cùng ca
     const dups=(await DB.all('requests')).filter(x=>x.id!==r.id&&x.support&&x.status==='pending'&&x.userId===r.userId&&x.category==='Check out'&&((x.evid&&x.evid.shiftId===e.shiftId)||(!x.evid&&new Date(x.createdAt)>=new Date(REQ_SHIFTS.find(y=>y.id===e.shiftId)?.inAt||0)&&new Date(x.createdAt)-new Date(at)<12*3600e3)));
@@ -2689,7 +2707,7 @@ const ACTS={
   stab(d){STAB=d.tab;renderStaff();window.scrollTo(0,0)},
   smonth(d){const [y,m]=SMONTH.split('-').map(Number);const n=new Date(y,m-1+(+d.d),1);SMONTH=ymd(n).slice(0,7);renderStaff()},
   reqSupport(){reqSupport()},reqProfile(){reqProfile()},reqShift(d){reqShift(d.id)},reqCancel(d){reqCancel(d.id)},
-  reqApprove(d){decideReq(d.id,true)},reqUseTime(d){reqUseTime(d.id)},realout(d){staffRealOut(d.id)},reqReject(d){decideReq(d.id,false)},install(){installApp()},
+  reqApprove(d){decideReq(d.id,true)},reqUseTime(d){reqUseTime(d.id)},reqAskMore(d){reqAskMore(d.id)},resend(d){reqResend(d.id)},realout(d){staffRealOut(d.id)},reqReject(d){decideReq(d.id,false)},install(){installApp()},
   chpw(){changePwModal(false)},
   checkin(d){staffCheck('in',d.mode)},checkout(){staffCheck('out')},srooms(){staffRooms()},
   tab(d){TAB=d.tab;renderAdmin()},
@@ -2731,7 +2749,7 @@ async function pvMain(){
   // trang ngoài: dựng dữ liệu mẫu 1 lần rồi mở 2 khung
   document.body.classList.add('pvshell');document.getElementById('pvbar').remove();
   document.getElementById('app').innerHTML='<div class="pvs-wait">Đang dựng dữ liệu mẫu, chờ khoảng 15–20 giây…</div>';
-  const PV_VER='20270101172527';if(window.__LS.getItem('pv_ver')!==PV_VER){['xt0101_db','xt0101_accounts'].forEach(k=>window.__LS.removeItem(k));try{Object.keys(localStorage).filter(k=>k.startsWith('xt0101_cur_')).forEach(k=>window.__LS.removeItem(k))}catch(e){}window.__LS.setItem('pv_ver',PV_VER)}
+  const PV_VER='20270101174449';if(window.__LS.getItem('pv_ver')!==PV_VER){['xt0101_db','xt0101_accounts'].forEach(k=>window.__LS.removeItem(k));try{Object.keys(localStorage).filter(k=>k.startsWith('xt0101_cur_')).forEach(k=>window.__LS.removeItem(k))}catch(e){}window.__LS.setItem('pv_ver',PV_VER)}
   try{for(const k of Object.keys(localStorage))if(/^mock_(db|accounts|cur_)/.test(k))localStorage.removeItem(k)}catch(e){} // dữ liệu trang xem thử cũ
   try{const d=JSON.parse(window.__LS.getItem('xt0101_db')||'null');if(d&&!(d.meta&&d.meta.initialized)){['xt0101_db','xt0101_accounts'].forEach(k=>window.__LS.removeItem(k));location.reload();return}}catch(e){}
   await previewBoot();try{await fbAuth.signOut()}catch(e){}
