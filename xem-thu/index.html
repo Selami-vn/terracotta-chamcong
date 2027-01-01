@@ -302,6 +302,7 @@ html{scroll-padding-bottom:110px}
 .rate-assign input[type=number]{padding:6px 7px;font-size:14px}
 .shpick button:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:560px){.dprow.dprate{grid-template-columns:1fr auto auto}.dprate .dpfields{grid-row:2;grid-column:1/-1}.shrow .shscope{max-width:100px}}
+[hidden]{display:none!important}
 </style>
 <style>
 body.pvshell{background:#f4ede6;margin:0}
@@ -1100,6 +1101,11 @@ async function staffCheckWork(kind,mode){
   STAB='home';renderStaff();
 }
 /* ---- Nhân viên gửi yêu cầu ---- */
+/* Hạn chấm bằng ảnh của một lượt làm: hết ngày của ca (24:00), ca kết thúc sát nửa đêm thì thêm 2 giờ sau giờ hết ca */
+function ckDeadline(s){const d=new Date(s.inAt),eod=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1,0,0,0);
+  let cap=null;try{cap=+shiftInfo(s).cap}catch(e){}return new Date(Math.max(+eod,cap&&!s.kh?cap+2*3600e3:0))}
+const fmtDl=d=>d.getHours()===0&&d.getMinutes()===0?'24:00 '+dm(new Date(+d-60e3)):hm(d)+' '+dm(d);
+const CF_WHY={late:'Đã quá ngày của ca này',past:'Sự việc đã qua',outside:'Lúc gửi đang ở ngoài khu Terracotta',nogeo:'Không lấy được vị trí',nophoto:'Không chụp được ảnh'};
 async function reqSupport(category='',prefill='',ev=null){
   const recent=(await DB.mine('shifts').catch(()=>[])).filter(x=>Date.now()-new Date(x.inAt)<14*86400e3).sort(byInDesc);
   const defShift=ev&&ev.shiftId?ev.shiftId:((recent.find(x=>!x.outAt)||{}).id||'');
@@ -1108,40 +1114,69 @@ async function reqSupport(category='',prefill='',ev=null){
   const screen=({home:'Chấm công',pay:'Lương của tôi',me:'Hồ sơ'})[STAB]||'Chấm công';
   const m=modal(`<h3>Báo lỗi / Cần hỗ trợ</h3><p class="muted sm">Gửi vấn đề bạn gặp cho quản lý Terracotta. Báo lỗi không tự sửa giờ công hoặc lương.</p>
     <label for="supcat">Bạn gặp vấn đề ở đâu?</label><select id="supcat"><option value="">-- Chọn vấn đề --</option>${cats.map(c=>`<option ${c===category?'selected':''} value="${esc(c)}">${esc(c)}</option>`).join('')}</select>
+    <div id="supwhenW" hidden><label for="supwhen">Bạn báo lỗi check in lúc nào?</label><select id="supwhen"><option value="now">Bây giờ, tôi đang ở Terracotta và vừa vào ca</option><option value="past">Ca đã qua (hôm trước, hoặc tôi không còn ở Terracotta)</option></select></div>
     <label for="supshift">Lượt làm liên quan</label><select id="supshift"${ev&&ev.shiftId?' disabled':''}><option value="">— Không liên quan ca nào —</option>${recent.map(shOpt).join('')}</select>
     <label for="supnote">Mô tả vấn đề *</label><textarea id="supnote" rows="4" maxlength="1000" placeholder="Ví dụ: Tôi bấm Check out nhưng không được.">${esc(prefill)}</textarea>
     <div id="supev" class="evbox" style="margin:8px 0">
-      <div class="row evprev" id="supevp" style="gap:10px;flex-wrap:nowrap">${ev&&ev.img?`<img class="thumb" src="${ev.img}" alt="" style="width:64px;height:64px"><div class="sm"><b>Gửi kèm bằng chứng</b><div>${ev.geo?geoTag(ev.geo,'Vị trí'):'<span class="tag off">📍 Không lấy được vị trí</span>'}</div><div class="muted">Giờ gửi do máy chủ ghi, không sửa được.</div></div>`:'<div class="sm muted">Chụp ảnh ngay bây giờ để quản lý biết bạn đang có mặt và ghi đúng giờ (giờ do máy chủ ghi). Ví dụ: check out sai thì chụp ảnh lúc bạn thật sự ra về.</div>'}</div>
-      ${ev&&ev.img?'':`<div class="row" style="justify-content:space-between;margin-top:6px;gap:8px"><button class="btn ghost sm" id="supnophBtn" type="button">Không chụp được ảnh?</button><button class="btn orange sm" id="supsnap" type="button">📸 Chụp ảnh xác nhận (bắt buộc)</button></div>
-      <div id="supnophBox" hidden><label for="supnoph">Vì sao không chụp được ảnh? *</label><input id="supnoph" maxlength="200" placeholder="VD: Camera điện thoại bị hỏng"><div class="muted sm">Báo lỗi không có ảnh sẽ được đánh dấu đỏ để quản lý kiểm tra kỹ.</div></div>`}</div>
+      <div class="row evprev" id="supevp" style="gap:10px;flex-wrap:nowrap"></div>
+      <div class="row" id="supevb" style="justify-content:space-between;margin-top:6px;gap:8px"><button class="btn ghost sm" id="supnophBtn" type="button">Không chụp được ảnh?</button><button class="btn orange sm" id="supsnap" type="button">📸 Chụp ảnh xác nhận (bắt buộc)</button></div>
+      <div id="supcf" hidden><div class="hint" id="supcfwhy" style="margin-top:6px"></div>
+        <label for="supreal" id="suprealLb">Giờ thực tế *</label><input id="supreal" type="datetime-local">
+        <label for="supwho">Trưởng bộ phận / quản lý xác nhận giúp bạn *</label><input id="supwho" maxlength="80" placeholder="VD: Chị Vy, Trưởng BP Nhà hàng">
+        <div class="muted sm">Nhắn hoặc gọi người này trước khi gửi. Quản lý sẽ hỏi lại họ rồi mới duyệt.</div></div></div>
     <p class="muted sm">Không nhập mật khẩu hoặc thông tin tài khoản ngân hàng. Xem phản hồi ở Chấm công hoặc Hồ sơ.</p>
     <div class="err" id="superr" role="alert"></div><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn ghost" data-x="close">Huỷ</button><button class="btn green" id="supsend">Gửi báo lỗi</button></div>`);
-  const btn=$('#supsend',m),err=$('#superr',m);let busy=false;
-  /* Check in / Check out: nhân viên chụp ảnh ngay trong form để chứng minh có mặt (giờ do máy chủ ghi lúc gửi) */
-  const evBox=$('#supev',m),syncEv=()=>{const c=$('#supcat',m).value,ck=c==='Check in'||c==='Check out';if(evBox)evBox.hidden=!ck&&!(ev&&ev.img)};
-  $('#supcat',m).onchange=syncEv;syncEv();
-  const nb=$('#supnophBtn',m);if(nb)nb.onclick=()=>{$('#supnophBox',m).hidden=false;nb.hidden=true;$('#supnoph',m).focus()};
-  const snapBtn=$('#supsnap',m);if(snapBtn)snapBtn.onclick=async()=>{
-    const loc=await checkLocation();if(!loc.ok)return;
+  const btn=$('#supsend',m),err=$('#superr',m);let busy=false,noPhoto=false,cfWhy='';
+  const curShift=()=>{const id=(ev&&ev.shiftId)||$('#supshift',m).value;return id?recent.find(x=>x.id===id):null};
+  const previewEv=()=>ev&&ev.img?`<img class="thumb" src="${ev.img}" alt="" style="width:64px;height:64px"><div class="sm"><b>${ev.taken?'Đã chụp ảnh':'Gửi kèm ảnh vừa chụp'}</b><div>${ev.geo?geoTag(ev.geo,'Vị trí'):'<span class="tag off">📍 Không lấy được vị trí</span>'}</div><div class="muted">Giờ gửi do máy chủ ghi, không sửa được.</div></div>`:'';
+  /* Chụp ảnh chỉ làm bằng chứng khi đang ở trong khu và còn trong ngày của ca. Ngoài các trường hợp đó: mô tả + giờ thực tế + người xác nhận */
+  const sync=()=>{const c=$('#supcat',m).value,ck=c==='Check in'||c==='Check out';$('#supev',m).hidden=!ck;$('#supwhenW',m).hidden=c!=='Check in';
+    if(!ck)return;const sh=curShift(),isOut=c==='Check out';let why='';
+    if(sh&&Date.now()>ckDeadline(sh))why='late';
+    else if(!isOut&&$('#supwhen',m).value==='past')why='past';
+    else if(ev&&ev.img&&S.geoOn&&!ev.geo)why='nogeo';
+    else if(ev&&ev.img&&S.geoOn&&!geoInside(ev.geo))why='outside';
+    else if(noPhoto&&!(ev&&ev.img))why='nophoto';
+    cfWhy=why;const dl=sh?ckDeadline(sh):null;
+    $('#supevb',m).hidden=why==='late'||why==='past';
+    $('#supsnap',m).textContent=ev&&ev.img?'📸 Chụp lại':'📸 Chụp ảnh xác nhận (bắt buộc)';$('#supnophBtn',m).hidden=!!(ev&&ev.img)||noPhoto;
+    $('#supevp',m).innerHTML=previewEv()||(why==='late'||why==='past'?'':`<div class="sm muted">Chụp ảnh ngay tại Terracotta để làm bằng chứng. Giờ ${isOut?'ra':'vào'} sẽ lấy đúng giờ máy chủ lúc bạn bấm Gửi.${isOut&&dl?` Lượt làm này chụp ảnh được đến <b>${fmtDl(dl)}</b>.`:''}</div>`);
+    $('#supcf',m).hidden=!why;
+    if(why){$('#suprealLb',m).textContent=(isOut?'Giờ ra thực tế':'Giờ vào thực tế')+' *';
+      $('#supcfwhy',m).innerHTML=`<b>${CF_WHY[why]}</b>${why==='late'?` (chụp ảnh được đến ${fmtDl(dl)})`:''}, nên ảnh không chứng minh được giờ ${isOut?'ra':'vào'}. Hãy ghi <b>giờ thực tế</b>, mô tả đầy đủ chuyện gì đã xảy ra, và nhờ <b>trưởng bộ phận hoặc quản lý</b> xác nhận giúp bạn.`;
+      $('#supnote',m).placeholder='Ví dụ: Tối 01/01 tôi làm ca 14h–22h ở Nhà hàng, 22:05 bấm Check out bị báo lỗi, tôi đã nhắn chị Vy lúc 22:10.'}
+    else $('#supnote',m).placeholder='Ví dụ: Tôi bấm Check out nhưng không được.'};
+  $('#supcat',m).onchange=sync;$('#supshift',m).onchange=sync;$('#supwhen',m).onchange=sync;sync();
+  $('#supnophBtn',m).onclick=()=>{noPhoto=true;sync();$('#supreal',m).focus()};
+  $('#supsnap',m).onclick=async()=>{
+    let geo=null;if(S.geoOn){const w=modal('<h3>📍 Đang lấy vị trí…</h3><p class="muted sm">Nếu điện thoại hỏi quyền vị trí, bấm <b>Cho phép</b>.</p>',{lock:true});try{geo=await getPos()}catch(e){}w.close()}
     const shot=await openCamera({title:'Chụp ảnh xác nhận',label:$('#supcat',m).value.toUpperCase()||'BÁO LỖI',name:ME.name});if(!shot)return;
-    ev={...(ev||{}),img:shot.img,geo:loc.geo||null,taken:true};
-    $('#supevp',m).innerHTML=`<img class="thumb" src="${ev.img}" alt="" style="width:64px;height:64px"><div class="sm"><b>Đã chụp ảnh</b><div>${ev.geo?geoTag(ev.geo,'Vị trí'):'<span class="tag off">📍 Không lấy được vị trí</span>'}</div><div class="muted">Giờ do máy chủ ghi lúc bấm Gửi.</div></div>`;snapBtn.textContent='📸 Chụp lại';};
+    ev={...(ev||{}),img:shot.img,geo,taken:true};noPhoto=false;sync();
+    if(cfWhy==='outside'||cfWhy==='nogeo')toast(cfWhy==='outside'?'Bạn đang ở ngoài khu Terracotta: cần ghi giờ thực tế và người xác nhận':'Không lấy được vị trí: cần ghi giờ thực tế và người xác nhận')};
   btn.onclick=async()=>{if(busy)return;const category=$('#supcat',m).value,note=$('#supnote',m).value.trim();
-    if(!cats.includes(category)){err.textContent='Vui lòng chọn vấn đề.';return}
-    if(!note){err.textContent='Vui lòng mô tả vấn đề.';return}
+    const fail=t=>{err.textContent=t;return false};
+    if(!cats.includes(category))return fail('Vui lòng chọn vấn đề.');
+    if(!note)return fail('Vui lòng mô tả vấn đề.');
+    const isCk=category==='Check in'||category==='Check out',isOut=category==='Check out';sync();
+    const sh=curShift(),shiftId=sh?sh.id:undefined;
+    const rec=clean({id:uid(),userId:ME.id,type:'shift',support:true,category,note:note.slice(0,1000),screen,status:'pending',createdAt:new Date().toISOString(),shiftId,shiftDate:sh?sh.inAt:undefined});
+    if(isCk){
+      if(isOut&&!sh)return fail('Chọn lượt làm bị lỗi check out.');
+      if(!cfWhy&&!(ev&&ev.img))return fail('Vui lòng bấm "📸 Chụp ảnh xác nhận" để quản lý biết bạn đang có mặt. Không chụp được thì bấm "Không chụp được ảnh?".');
+      if(cfWhy){const rv=$('#supreal',m).value,who=$('#supwho',m).value.trim(),real=rv?new Date(rv):null;
+        if(!real||isNaN(real))return fail(`Vui lòng nhập giờ ${isOut?'ra':'vào'} thực tế.`);
+        if(real>new Date(Date.now()+5*60e3))return fail('Giờ thực tế không được sau thời điểm hiện tại.');
+        if(isOut&&real<=new Date(sh.inAt))return fail('Giờ ra phải sau giờ vào ca ('+hm(sh.inAt)+' '+dm(sh.inAt)+').');
+        if(Date.now()-real>14*86400e3)return fail('Chỉ báo lỗi được cho lượt làm trong 14 ngày gần nhất.');
+        if(who.length<3)return fail('Vui lòng ghi tên trưởng bộ phận hoặc quản lý xác nhận giúp bạn.');
+        if(note.length<30)return fail('Vui lòng mô tả đầy đủ hơn: bạn làm ca nào, ở bộ phận nào, chuyện gì xảy ra, đã báo ai.');
+        rec.confirm={why:cfWhy,real:real.toISOString(),who:who.slice(0,80)}}}
     busy=true;btn.disabled=true;err.textContent='';
-    const shiftId=(ev&&ev.shiftId)||$('#supshift',m).value||undefined;
-    const rec=clean({id:uid(),userId:ME.id,type:'shift',support:true,category,note:note.slice(0,1000),screen,status:'pending',createdAt:new Date().toISOString(),shiftId,shiftDate:shiftId?(recent.find(x=>x.id===shiftId)||{}).inAt:undefined});
-    const isCk=category==='Check in'||category==='Check out',noPh=$('#supnoph',m)?$('#supnoph',m).value.trim():'';
-    if(isCk&&!(ev&&ev.img)&&!noPh){err.textContent='Vui lòng bấm "📸 Chụp ảnh xác nhận" để quản lý biết bạn đang có mặt. Không chụp được thì bấm "Không chụp được ảnh?" và ghi lý do.';busy=false;btn.disabled=false;return}
-    if(isCk&&!(ev&&ev.img))rec.noPhotoReason=noPh.slice(0,200);
-    const withEv=ev&&ev.img&&isCk;
-    if(withEv&&ev.taken){const sh=shiftId&&recent.find(x=>x.id===shiftId);
-      if(category==='Check out'){if(!sh){err.textContent='Chọn lượt làm cần sửa giờ ra.';busy=false;btn.disabled=false;return}
-        ev.shiftId=sh.id;if(sh.outAt){ev.redo=true;ev.prevOut=msT(sh.outAt)}}
+    const withEv=isCk&&ev&&ev.img;
+    if(withEv){if(isOut){ev.shiftId=sh.id;if(sh.outAt){ev.redo=true;ev.prevOut=msT(sh.outAt)}}
       else if(!sh){const a=assigned(ME)[0];ev.asg=a?{dept:a.dept,type:a.type,unit:a.unit,rate:a.rate}:null}}
-    try{if(withEv){const k=category==='Check in'?'in':'out',d={...rec};delete d.id;
-        d.evid=clean({kind:k,at:TS(),geo:ev.geo||undefined,shiftId:k==='out'||ev.taken?ev.shiftId||shiftId||undefined:undefined,sk:k==='in'?ev.sk||undefined:undefined,kh:ev.kh||undefined,asg:k==='in'?ev.asg||undefined:undefined,redo:ev.redo||undefined,prevOut:ev.prevOut||undefined});
+    try{if(withEv){const k=isOut?'out':'in',d={...rec};delete d.id;
+        d.evid=clean({kind:k,at:TS(),geo:ev.geo||undefined,shiftId:isOut||ev.taken?ev.shiftId||shiftId||undefined:undefined,sk:k==='in'?ev.sk||undefined:undefined,kh:ev.kh||undefined,asg:k==='in'?ev.asg||undefined:undefined,redo:ev.redo||undefined,prevOut:ev.prevOut||undefined});
         await fbDb.ref().update({['requests/'+rec.id]:d,['requestPhoto/'+rec.id]:ev.img})}
       else await DB.put('requests',rec)}
     catch(e){err.textContent='Chưa gửi được báo lỗi. Kiểm tra mạng rồi thử lại.';busy=false;btn.disabled=false;return}
@@ -1246,7 +1281,27 @@ function reqCompareHTML(r,s,u){
 }
 const EVID_WARN_MIN=30; // lệch quá 30 phút so với giờ của ca thì tô cam
 /* Khối bằng chứng của báo lỗi check in/out: ảnh, vị trí, giờ máy chủ, cảnh báo, nút ghi giờ */
+/* Báo lỗi ngoài khu / quá ngày ca / không có ảnh: nhân viên khai giờ thực tế + người xác nhận, quản lý phải hỏi lại trước khi ghi */
+function cfHTML(r,S2){
+  const c=r.confirm,isOut=r.category==='Check out',s=r.shiftId&&S2[r.shiftId],real=c.real,e=r.evid,img=e&&PH['r:'+r.id];
+  const sent=e?isoT(e.at):r.createdAt;let act='';
+  if(r.status==='pending'){
+    if(isOut&&!s)act='<span class="tag warn">Ca này đã bị xoá</span>';
+    else if(isOut&&new Date(real)<=new Date(s.inAt))act='<span class="tag warn">Giờ khai trước giờ vào ca</span>';
+    else if(isOut&&CAN.editShift()&&CAN.decide(r))act=`<button class="btn orange sm" data-act="reqUseTime" data-id="${r.id}">Đã xác nhận với ${esc(c.who)}: ${s.outAt?'đổi giờ ra '+hm(s.outAt)+' → ':'ghi giờ ra '}${hm(real)}</button>`;
+    else if(!isOut)act=s?`<span class="muted sm">Sửa giờ vào của ca sau khi xác nhận.</span>`:`<span class="muted sm">Xác nhận xong thì bấm <b>Thêm ca</b> ở tab Chấm công.</span>`;
+  }
+  return `<div class="evbox evwarn"><div class="row" style="gap:10px;flex-wrap:nowrap;align-items:flex-start">
+    ${img?`<img class="thumb evimg" src="${img}" alt="" style="width:72px;height:72px">`:''}
+    <div class="sm" style="flex:1"><span class="tag" style="background:#fde2e0;color:#b3261e">⚠ Cần trưởng BP xác nhận</span> <b>${esc(CF_WHY[c.why]||'')}</b>
+      <div style="margin-top:4px">Nhân viên khai giờ ${isOut?'ra':'vào'} thực tế: <b>${hm(real)} ${dm(real)}</b> · người xác nhận: <b>${esc(c.who)}</b></div>
+      <div class="muted">Gửi lúc ${hms(sent)} ${dm(sent)}${e?' (máy chủ ghi)':' (giờ điện thoại)'}${e?' · '+geoTag(e.geo,'Vị trí'):''}</div>
+      ${s?`<div style="margin-top:3px">Ca liên quan: <b>${s.kh?'Khoán phòng':(s.sk?'Ca '+shiftLabel(s.sk):'chưa chọn ca')}</b> · ${esc(s.dept||'')} · vào ${hm(s.inAt)} ${dm(s.inAt)} · ${s.outAt?'ra '+hm(s.outAt):'<b>chưa check out</b>'}</div>`:''}
+      <div class="muted" style="margin-top:3px">Hỏi lại <b>${esc(c.who)}</b> (hoặc xem camera, sổ ca) trước khi ghi giờ.</div></div></div>
+    <div class="row" style="justify-content:flex-end;gap:6px;margin-top:6px">${s?`<button class="btn ghost sm" data-act="viewShift" data-id="${s.id}">Xem ca</button>${r.status==='pending'&&CAN.editShift()?`<button class="btn ghost sm" data-act="editShift" data-id="${s.id}">Sửa ca</button>`:''}`:''}${act}</div></div>`;
+}
 function evidHTML(r,S2,U){
+  if(r.confirm)return cfHTML(r,S2);
   const isCk=r.category==='Check in'||r.category==='Check out';
   if(!r.evid&&!isCk){const rs=r.shiftId&&S2[r.shiftId];if(!r.shiftId)return '';
     return rs?`<div class="evbox"><div class="sm">Lượt làm liên quan: <b>${rs.kh?'Khoán phòng':(rs.sk?'Ca '+shiftLabel(rs.sk):'chưa chọn ca')}</b> · ${esc(rs.dept||'')} · ${dm(rs.inAt)} vào ${hm(rs.inAt)} · ${rs.outAt?'ra '+hm(rs.outAt):'<b>đang làm</b>'}${rs.outAt&&!rs.kh?' · '+fmtHM(shiftMinutes(rs)):''}</div>
@@ -1259,7 +1314,7 @@ function evidHTML(r,S2,U){
       if(rel.outAt)act=`<span class="muted sm">Ca đã có giờ ra ${hm(rel.outAt)}${rel.pout?' (nhân viên tự check out)':''}.</span>`;
       else if(CAN.editShift()&&CAN.decide(r))act=`<button class="btn ghost sm" data-act="reqUseTime" data-id="${r.id}">Dùng ${hm(sent)} (giờ điện thoại) làm giờ ra</button>`;
     }
-    return `<div class="evbox evwarn"><span class="tag" style="background:#fde2e0;color:#b3261e">⚠ Không có ảnh/định vị</span> <span class="muted sm">Giờ gửi ${hms(sent)} là giờ trên điện thoại, không có bằng chứng có mặt.${r.noPhotoReason?'':' (gửi từ bản app cũ)'}</span>${r.noPhotoReason?`<div class="sm" style="margin-top:4px">Lý do không có ảnh: <b>${esc(r.noPhotoReason)}</b></div>`:''}${dup?' <span class="tag warn">Trùng báo lỗi lúc '+hm(dup.createdAt)+'</span>':''}
+    return `<div class="evbox evwarn"><span class="tag" style="background:#fde2e0;color:#b3261e">⚠ Không có ảnh/định vị</span> <span class="muted sm">Giờ gửi ${hms(sent)} là giờ trên điện thoại, không có bằng chứng có mặt. (gửi từ bản app cũ)</span>${dup?' <span class="tag warn">Trùng báo lỗi lúc '+hm(dup.createdAt)+'</span>':''}
       ${rel?`<div class="sm" style="margin-top:4px">Ca liên quan: <b>${rel.sk?'Ca '+shiftLabel(rel.sk):'chưa chọn ca'}</b> · ${esc(rel.dept||'')} · vào ${hm(rel.inAt)} ${dm(rel.inAt)} · ${rel.outAt?'ra '+hm(rel.outAt):'<b>chưa check out</b>'}${rel.outAt?'':' · khung ca đến '+hm(shiftInfo(rel).cap)}</div>`:'<div class="muted sm">Không tìm thấy ca liên quan.</div>'}
       ${act?`<div class="row" style="justify-content:flex-end;margin-top:6px">${rel?`<button class="btn ghost sm" data-act="viewShift" data-id="${rel.id}">Xem ca</button>`:''}${act}</div>`:''}</div>`}
   const e=r.evid,at=isoT(e.at),img=PH['r:'+r.id],u=U[r.userId]||{};
@@ -1270,8 +1325,11 @@ function evidHTML(r,S2,U){
   if(e.kind==='out'&&s){const inf=shiftInfo(s);ref=inf.cap}
   if(e.kind==='in'&&e.sk){const def=shiftDef(e.sk);if(def)ref=atTime(new Date(at),def[1])}
   if(ref){const d=Math.round((new Date(at)-ref)/60000);if(Math.abs(d)>EVID_WARN_MIN)flags.push(`${d>0?'Trễ':'Sớm'} ${fmtHM(Math.abs(d))} so với giờ ${e.kind==='out'?'hết':'bắt đầu'} ca (${hm(ref)})`)}
+  const late=e.kind==='out'&&s&&new Date(at)>ckDeadline(s);if(late)flags.push('Gửi sau ngày của ca (hạn '+fmtDl(ckDeadline(s))+')');
+  const noOne=late||(S.geoOn&&(!e.geo||!geoInside(e.geo)));
   let act='';
-  if(r.status==='pending'){
+  if(r.status==='pending'&&noOne)act=`<span class="muted sm">Không ghi giờ 1 nút được vì ${late?'gửi sau ngày của ca':'ảnh chụp ngoài khu hoặc không có vị trí'}. Xác nhận với trưởng bộ phận rồi bấm Sửa ca.</span>${(s||e.shiftId&&S2[e.shiftId])&&CAN.editShift()?` <button class="btn ghost sm" data-act="editShift" data-id="${(s||S2[e.shiftId]).id}">Sửa ca</button>`:''}`;
+  else if(r.status==='pending'){
     if(e.kind==='out'){
       if(!s)act='<span class="tag warn">Ca này đã bị xoá</span>';
       else if(s.outAt&&!e.redo)act=`<span class="muted sm">Ca đã có giờ ra ${hm(s.outAt)} ${dm(s.outAt)}.</span>`;
@@ -1297,25 +1355,30 @@ function evidHTML(r,S2,U){
 async function reqUseTime(id){
   const r=await DB.get('requests',id);if(!r||r.status!=='pending')return;
   if(!CAN.decide(r))return alert('Bạn chưa được phân quyền xử lý báo lỗi.');
-  let e=r.evid,phone=false;
+  let e=r.evid,phone=false,cf=r.confirm;
+  if(cf){if(r.category!=='Check out'||!r.shiftId)return alert('Báo lỗi này cần sửa ca thủ công sau khi xác nhận.');e={kind:'out',at:cf.real,shiftId:r.shiftId,redo:true}}
+  else if(e&&S.geoOn&&(!e.geo||!geoInside(e.geo)))return alert('Ảnh chụp ngoài khu hoặc không có vị trí. Xác nhận với trưởng bộ phận rồi bấm Sửa ca.');
   if(!e){if(r.category!=='Check out')return;phone=true;
     const all=await DB.all('shifts'),rel=(r.shiftId&&all.find(x=>x.id===r.shiftId))||all.filter(x=>x.userId===r.userId&&new Date(x.inAt)<=new Date(r.createdAt)&&new Date(r.createdAt)-new Date(x.inAt)<20*3600e3).sort((a,b)=>b.inAt.localeCompare(a.inAt))[0];
     if(!rel)return alert('Không tìm thấy ca liên quan.');e={kind:'out',at:r.createdAt,shiftId:rel.id}}
-  const at=isoT(e.at),img=phone?null:(PH['r:'+id]||(await val('requestPhoto/'+id).catch(()=>null)));
+  const at=isoT(e.at),img=phone||cf?null:(PH['r:'+id]||(await val('requestPhoto/'+id).catch(()=>null)));
   const u=await DB.get('users',r.userId);if(!u)return alert('Nhân sự không còn tồn tại.');
   const geoTxt=e.geo?(geoInside(e.geo)?'trong khu':'NGOÀI KHU'):'không có vị trí';
   if(e.kind==='out'){
     if(!CAN.editShift())return alert('Cần quyền Sửa giờ chấm công.');
     const s=await DB.get('shifts',e.shiftId);if(!s)return alert('Ca này đã bị xoá.');
+    if(!cf&&new Date(at)>ckDeadline(s))return alert('Báo lỗi gửi sau ngày của ca. Xác nhận với trưởng bộ phận rồi bấm Sửa ca.');
+    if(cf&&!s.outAt)e.redo=false;
     if(s.outAt&&!e.redo)return alert('Ca đã có giờ ra '+hm(s.outAt)+'. Nếu cần, bấm Sửa ở tab Chấm công.');
-    if(e.redo&&s.outAt&&new Date(at)<=new Date(s.outAt))return alert('Giờ ra hiện tại đã muộn hơn giờ check out lại.');
+    if(!cf&&e.redo&&s.outAt&&new Date(at)<=new Date(s.outAt))return alert('Giờ ra hiện tại đã muộn hơn giờ check out lại.');
     if(new Date(at)<=new Date(s.inAt))return alert('Giờ gửi báo lỗi trước giờ vào ca, không dùng được.');
-    if(e.redo){if(!confirm(`Đổi giờ ra của ${u.name} từ ${hm(s.outAt)} thành ${hm(at)} ${dm(at)}?\nNhân viên báo check out sai, có ảnh xác nhận (vị trí: ${geoTxt}). Ảnh check out cũ vẫn được giữ để đối chiếu.`))return;
+    if(cf){if(!confirm(`Bạn đã hỏi ${cf.who} và xác nhận ${u.name} ra về lúc ${hm(at)} ${dm(at)} chưa?\nĐây là giờ nhân viên tự khai (${CF_WHY[cf.why]||''}), không có ảnh chấm công.${s.outAt?'\nGiờ ra hiện tại '+hm(s.outAt)+' sẽ được thay.':''}`))return}
+    else if(e.redo){if(!confirm(`Đổi giờ ra của ${u.name} từ ${hm(s.outAt)} thành ${hm(at)} ${dm(at)}?\nNhân viên báo check out sai, có ảnh xác nhận (vị trí: ${geoTxt}). Ảnh check out cũ vẫn được giữ để đối chiếu.`))return;
       const old=await val('shiftPhoto/'+s.id+'/out').catch(()=>null);if(old)await fbDb.ref('shiftPhoto/'+s.id+'/out0').set(old);}
     else if(!confirm(phone?`Ghi giờ ra ${hm(at)} ${dm(at)} cho ${u.name}?\n⚠ Đây là giờ trên điện thoại của nhân viên lúc gửi báo lỗi, KHÔNG có ảnh hay định vị. Chỉ dùng khi bạn đã xác nhận họ có mặt.`:`Ghi giờ ra ${hm(at)} ${dm(at)} cho ${u.name}?\nẢnh báo lỗi sẽ dùng làm ảnh check out (vị trí: ${geoTxt}).`))return;
     if(!s.orig)s.orig={inAt:s.inAt,outAt:s.outAt,sk:s.sk||null};
     const before=shSnap(s);s.outAt=at;if(img)s.outPhoto=img;if(e.geo)s.outGeo=e.geo;
-    logEdit(s,before,e.redo?`Theo báo lỗi check out sai của nhân viên (lần trước ra lúc ${hm(isoT(e.prevOut))}): ảnh xác nhận máy chủ ghi ${hms(at)}, vị trí ${geoTxt}`:phone?`Theo báo lỗi check out của nhân viên: giờ điện thoại ${hms(at)}, không có ảnh/định vị`:`Theo báo lỗi check out của nhân viên: máy chủ ghi ${hms(at)}, có ảnh, vị trí ${geoTxt}`);
+    logEdit(s,before,cf?`Theo báo lỗi check out: nhân viên khai giờ ra ${hm(at)} ${dm(at)} (${CF_WHY[cf.why]||''}), ${cf.who} xác nhận, ${ME.name} ghi`:e.redo?`Theo báo lỗi check out sai của nhân viên (lần trước ra lúc ${hm(isoT(e.prevOut))}): ảnh xác nhận máy chủ ghi ${hms(at)}, vị trí ${geoTxt}`:phone?`Theo báo lỗi check out của nhân viên: giờ điện thoại ${hms(at)}, không có ảnh/định vị`:`Theo báo lỗi check out của nhân viên: máy chủ ghi ${hms(at)}, có ảnh, vị trí ${geoTxt}`);
     await DB.put('shifts',s);
   }else{
     if(!CAN.addShift())return alert('Cần quyền Thêm ca thủ công.');
@@ -1328,7 +1391,7 @@ async function reqUseTime(id){
     logEdit(rec,null,`Tạo ca theo báo lỗi check in của nhân viên: máy chủ ghi ${hms(at)}, có ảnh, vị trí ${geoTxt}`);
     await DB.put('shifts',rec);
   }
-  Object.assign(r,{status:'approved',decidedBy:ME.name,decidedAt:new Date().toISOString(),decisionNote:(e.kind==='out'?'Đã ghi giờ ra ':'Đã tạo ca vào lúc ')+hm(at)+' theo báo lỗi của bạn.'});
+  Object.assign(r,{status:'approved',decidedBy:ME.name,decidedAt:new Date().toISOString(),decisionNote:(e.kind==='out'?'Đã ghi giờ ra ':'Đã tạo ca vào lúc ')+hm(at)+' '+dm(at)+(cf?' sau khi xác nhận với '+cf.who:' theo báo lỗi của bạn')+'.'});
   await DB.put('requests',r);
   if(e.kind==='out'){ // đóng luôn các báo lỗi check out trùng của cùng ca
     const dups=(await DB.all('requests')).filter(x=>x.id!==r.id&&x.support&&x.status==='pending'&&x.userId===r.userId&&x.category==='Check out'&&((x.evid&&x.evid.shiftId===e.shiftId)||(!x.evid&&new Date(x.createdAt)>=new Date(REQ_SHIFTS.find(y=>y.id===e.shiftId)?.inAt||0)&&new Date(x.createdAt)-new Date(at)<12*3600e3)));
@@ -2668,7 +2731,7 @@ async function pvMain(){
   // trang ngoài: dựng dữ liệu mẫu 1 lần rồi mở 2 khung
   document.body.classList.add('pvshell');document.getElementById('pvbar').remove();
   document.getElementById('app').innerHTML='<div class="pvs-wait">Đang dựng dữ liệu mẫu, chờ khoảng 15–20 giây…</div>';
-  const PV_VER='20270101171656';if(window.__LS.getItem('pv_ver')!==PV_VER){['xt0101_db','xt0101_accounts'].forEach(k=>window.__LS.removeItem(k));try{Object.keys(localStorage).filter(k=>k.startsWith('xt0101_cur_')).forEach(k=>window.__LS.removeItem(k))}catch(e){}window.__LS.setItem('pv_ver',PV_VER)}
+  const PV_VER='20270101172527';if(window.__LS.getItem('pv_ver')!==PV_VER){['xt0101_db','xt0101_accounts'].forEach(k=>window.__LS.removeItem(k));try{Object.keys(localStorage).filter(k=>k.startsWith('xt0101_cur_')).forEach(k=>window.__LS.removeItem(k))}catch(e){}window.__LS.setItem('pv_ver',PV_VER)}
   try{for(const k of Object.keys(localStorage))if(/^mock_(db|accounts|cur_)/.test(k))localStorage.removeItem(k)}catch(e){} // dữ liệu trang xem thử cũ
   try{const d=JSON.parse(window.__LS.getItem('xt0101_db')||'null');if(d&&!(d.meta&&d.meta.initialized)){['xt0101_db','xt0101_accounts'].forEach(k=>window.__LS.removeItem(k));location.reload();return}}catch(e){}
   await previewBoot();try{await fbAuth.signOut()}catch(e){}
