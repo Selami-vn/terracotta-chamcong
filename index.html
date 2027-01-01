@@ -426,11 +426,13 @@ const DB={
   }
 };
 /* Ảnh chấm công tải sau khi bảng hiện ra, cho nhanh */
-const BLANK='data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+const BLANK='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'; // ảnh trống hợp lệ (ảnh cũ bị hỏng nên hiện biểu tượng ảnh vỡ)
 const thumbImg=(s,k)=>`<img class="thumb" data-ph="${s.id}|${k}" src="${PH['s:'+s.id+':'+k]||BLANK}" data-act="viewShift" data-id="${s.id}" alt="">`;
 async function fillPhotos(root=document){
   const imgs=[...root.querySelectorAll('img[data-ph]')].filter(i=>i.src===BLANK||i.src.endsWith('R0lGODlhAQABAAAAACw='));
   const ids=[...new Set(imgs.map(i=>i.dataset.ph.split('|')[0]))];
+  // ảnh trước đó chưa có (vd nhân viên vừa check out): bỏ bộ nhớ tạm để tải lại
+  for(const i of imgs){const [id,k]=i.dataset.ph.split('|');if(PH['s:'+id+':'+k]===null)delete PH['s:'+id+':in']}
   for(let i=0;i<ids.length;i+=6)await Promise.all(ids.slice(i,i+6).map(id=>DB.shiftPhotos(id).catch(()=>({}))));
   imgs.forEach(i=>{const [id,k]=i.dataset.ph.split('|');const v=PH['s:'+id+':'+k];if(v&&i.isConnected)i.src=v});
 }
