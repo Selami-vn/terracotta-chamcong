@@ -1112,13 +1112,15 @@ async function reqSupport(category='',prefill='',ev=null){
     <label for="supnote">Mô tả vấn đề *</label><textarea id="supnote" rows="4" maxlength="1000" placeholder="Ví dụ: Tôi bấm Check out nhưng không được.">${esc(prefill)}</textarea>
     <div id="supev" class="evbox" style="margin:8px 0">
       <div class="row evprev" id="supevp" style="gap:10px;flex-wrap:nowrap">${ev&&ev.img?`<img class="thumb" src="${ev.img}" alt="" style="width:64px;height:64px"><div class="sm"><b>Gửi kèm bằng chứng</b><div>${ev.geo?geoTag(ev.geo,'Vị trí'):'<span class="tag off">📍 Không lấy được vị trí</span>'}</div><div class="muted">Giờ gửi do máy chủ ghi, không sửa được.</div></div>`:'<div class="sm muted">Chụp ảnh ngay bây giờ để quản lý biết bạn đang có mặt và ghi đúng giờ (giờ do máy chủ ghi). Ví dụ: check out sai thì chụp ảnh lúc bạn thật sự ra về.</div>'}</div>
-      ${ev&&ev.img?'':'<div class="row" style="justify-content:flex-end;margin-top:6px"><button class="btn orange sm" id="supsnap" type="button">📸 Chụp ảnh xác nhận</button></div>'}</div>
+      ${ev&&ev.img?'':`<div class="row" style="justify-content:space-between;margin-top:6px;gap:8px"><button class="btn ghost sm" id="supnophBtn" type="button">Không chụp được ảnh?</button><button class="btn orange sm" id="supsnap" type="button">📸 Chụp ảnh xác nhận (bắt buộc)</button></div>
+      <div id="supnophBox" hidden><label for="supnoph">Vì sao không chụp được ảnh? *</label><input id="supnoph" maxlength="200" placeholder="VD: Camera điện thoại bị hỏng"><div class="muted sm">Báo lỗi không có ảnh sẽ được đánh dấu đỏ để quản lý kiểm tra kỹ.</div></div>`}</div>
     <p class="muted sm">Không nhập mật khẩu hoặc thông tin tài khoản ngân hàng. Xem phản hồi ở Chấm công hoặc Hồ sơ.</p>
     <div class="err" id="superr" role="alert"></div><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn ghost" data-x="close">Huỷ</button><button class="btn green" id="supsend">Gửi báo lỗi</button></div>`);
   const btn=$('#supsend',m),err=$('#superr',m);let busy=false;
   /* Check in / Check out: nhân viên chụp ảnh ngay trong form để chứng minh có mặt (giờ do máy chủ ghi lúc gửi) */
   const evBox=$('#supev',m),syncEv=()=>{const c=$('#supcat',m).value,ck=c==='Check in'||c==='Check out';if(evBox)evBox.hidden=!ck&&!(ev&&ev.img)};
   $('#supcat',m).onchange=syncEv;syncEv();
+  const nb=$('#supnophBtn',m);if(nb)nb.onclick=()=>{$('#supnophBox',m).hidden=false;nb.hidden=true;$('#supnoph',m).focus()};
   const snapBtn=$('#supsnap',m);if(snapBtn)snapBtn.onclick=async()=>{
     const loc=await checkLocation();if(!loc.ok)return;
     const shot=await openCamera({title:'Chụp ảnh xác nhận',label:$('#supcat',m).value.toUpperCase()||'BÁO LỖI',name:ME.name});if(!shot)return;
@@ -1130,7 +1132,10 @@ async function reqSupport(category='',prefill='',ev=null){
     busy=true;btn.disabled=true;err.textContent='';
     const shiftId=(ev&&ev.shiftId)||$('#supshift',m).value||undefined;
     const rec=clean({id:uid(),userId:ME.id,type:'shift',support:true,category,note:note.slice(0,1000),screen,status:'pending',createdAt:new Date().toISOString(),shiftId,shiftDate:shiftId?(recent.find(x=>x.id===shiftId)||{}).inAt:undefined});
-    const withEv=ev&&ev.img&&(category==='Check in'||category==='Check out');
+    const isCk=category==='Check in'||category==='Check out',noPh=$('#supnoph',m)?$('#supnoph',m).value.trim():'';
+    if(isCk&&!(ev&&ev.img)&&!noPh){err.textContent='Vui lòng bấm "📸 Chụp ảnh xác nhận" để quản lý biết bạn đang có mặt. Không chụp được thì bấm "Không chụp được ảnh?" và ghi lý do.';busy=false;btn.disabled=false;return}
+    if(isCk&&!(ev&&ev.img))rec.noPhotoReason=noPh.slice(0,200);
+    const withEv=ev&&ev.img&&isCk;
     if(withEv&&ev.taken){const sh=shiftId&&recent.find(x=>x.id===shiftId);
       if(category==='Check out'){if(!sh){err.textContent='Chọn lượt làm cần sửa giờ ra.';busy=false;btn.disabled=false;return}
         ev.shiftId=sh.id;if(sh.outAt){ev.redo=true;ev.prevOut=msT(sh.outAt)}}
@@ -1254,7 +1259,7 @@ function evidHTML(r,S2,U){
       if(rel.outAt)act=`<span class="muted sm">Ca đã có giờ ra ${hm(rel.outAt)}${rel.pout?' (nhân viên tự check out)':''}.</span>`;
       else if(CAN.editShift()&&CAN.decide(r))act=`<button class="btn ghost sm" data-act="reqUseTime" data-id="${r.id}">Dùng ${hm(sent)} (giờ điện thoại) làm giờ ra</button>`;
     }
-    return `<div class="evbox evwarn"><span class="tag" style="background:#fde2e0;color:#b3261e">⚠ Không có ảnh/định vị</span> <span class="muted sm">Giờ gửi ${hms(sent)} là giờ trên điện thoại, không có bằng chứng có mặt.</span>${dup?' <span class="tag warn">Trùng báo lỗi lúc '+hm(dup.createdAt)+'</span>':''}
+    return `<div class="evbox evwarn"><span class="tag" style="background:#fde2e0;color:#b3261e">⚠ Không có ảnh/định vị</span> <span class="muted sm">Giờ gửi ${hms(sent)} là giờ trên điện thoại, không có bằng chứng có mặt.${r.noPhotoReason?'':' (gửi từ bản app cũ)'}</span>${r.noPhotoReason?`<div class="sm" style="margin-top:4px">Lý do không có ảnh: <b>${esc(r.noPhotoReason)}</b></div>`:''}${dup?' <span class="tag warn">Trùng báo lỗi lúc '+hm(dup.createdAt)+'</span>':''}
       ${rel?`<div class="sm" style="margin-top:4px">Ca liên quan: <b>${rel.sk?'Ca '+shiftLabel(rel.sk):'chưa chọn ca'}</b> · ${esc(rel.dept||'')} · vào ${hm(rel.inAt)} ${dm(rel.inAt)} · ${rel.outAt?'ra '+hm(rel.outAt):'<b>chưa check out</b>'}${rel.outAt?'':' · khung ca đến '+hm(shiftInfo(rel).cap)}</div>`:'<div class="muted sm">Không tìm thấy ca liên quan.</div>'}
       ${act?`<div class="row" style="justify-content:flex-end;margin-top:6px">${rel?`<button class="btn ghost sm" data-act="viewShift" data-id="${rel.id}">Xem ca</button>`:''}${act}</div>`:''}</div>`}
   const e=r.evid,at=isoT(e.at),img=PH['r:'+r.id],u=U[r.userId]||{};
@@ -2663,7 +2668,7 @@ async function pvMain(){
   // trang ngoài: dựng dữ liệu mẫu 1 lần rồi mở 2 khung
   document.body.classList.add('pvshell');document.getElementById('pvbar').remove();
   document.getElementById('app').innerHTML='<div class="pvs-wait">Đang dựng dữ liệu mẫu, chờ khoảng 15–20 giây…</div>';
-  const PV_VER='20270101170519';if(window.__LS.getItem('pv_ver')!==PV_VER){['xt0101_db','xt0101_accounts'].forEach(k=>window.__LS.removeItem(k));try{Object.keys(localStorage).filter(k=>k.startsWith('xt0101_cur_')).forEach(k=>window.__LS.removeItem(k))}catch(e){}window.__LS.setItem('pv_ver',PV_VER)}
+  const PV_VER='20270101171656';if(window.__LS.getItem('pv_ver')!==PV_VER){['xt0101_db','xt0101_accounts'].forEach(k=>window.__LS.removeItem(k));try{Object.keys(localStorage).filter(k=>k.startsWith('xt0101_cur_')).forEach(k=>window.__LS.removeItem(k))}catch(e){}window.__LS.setItem('pv_ver',PV_VER)}
   try{for(const k of Object.keys(localStorage))if(/^mock_(db|accounts|cur_)/.test(k))localStorage.removeItem(k)}catch(e){} // dữ liệu trang xem thử cũ
   try{const d=JSON.parse(window.__LS.getItem('xt0101_db')||'null');if(d&&!(d.meta&&d.meta.initialized)){['xt0101_db','xt0101_accounts'].forEach(k=>window.__LS.removeItem(k));location.reload();return}}catch(e){}
   await previewBoot();try{await fbAuth.signOut()}catch(e){}
