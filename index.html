@@ -447,23 +447,6 @@ async function fbCheckIn(img,geo,sk,kh,a){
  PH['s:'+ref.key+':in']=img;return fromShift(ref.key,await val('shifts/'+ref.key));
 }
 
-const canRedoOut=(s,reqs)=>!!(s&&s.outAt&&!s.kh&&s.pout===true&&!s.realOut&&(Date.now()-new Date(s.inAt))<REAL_OUT_H*3600e3&&new Date(s.outAt)<new Date()&&!(reqs||[]).some(r=>r.status==='pending'&&r.evid&&r.evid.redo&&r.evid.shiftId===s.id));
-async function staffRedoOut(id){
-  const mine=await DB.mine('shifts'),reqs=await DB.mine('requests'),s=mine.find(x=>x.id===id);if(!canRedoOut(s,reqs))return renderStaff();
-  if(mine.some(x=>!x.outAt))return alert('Bạn đang trong một ca khác. Check out ca đó trước.');
-  const ok=await new Promise(res=>{const m=modal(`<h3>Check out lại ca ${dm(s.inAt)}</h3><p>Bạn đã check out lúc <b>${hm(s.outAt)}</b>. Nếu bạn bấm nhầm và <b>vẫn đang làm tới bây giờ</b>, chụp ảnh để gửi <b>giờ ra mới</b> cho quản lý duyệt.</p>
-    <p class="muted sm">Giờ ra hiện tại giữ nguyên tới khi quản lý duyệt. Giờ ra mới do máy chủ ghi, kèm ảnh và vị trí. Nếu cần sửa giờ đã qua (hôm trước, quên…), dùng <b>Báo sai giờ</b>.</p>
-    <div class="row" style="justify-content:flex-end"><button class="btn ghost" id="rdNo">Huỷ</button><button class="btn orange" id="rdOk">Chụp ảnh check out lại</button></div>`);
-    $('#rdNo',m).onclick=()=>{m.close();res(false)};$('#rdOk',m).onclick=()=>{m.close();res(true)}});
-  if(!ok)return;
-  const loc=await checkLocation();if(!loc.ok)return;
-  const shot=await openCamera({title:'Chụp ảnh CHECK OUT LẠI',label:'CHECK OUT LẠI',name:ME.name});if(!shot)return;
-  const rid=uid(),d=clean({userId:ME.id,type:'shift',support:true,category:'Check out',note:'Check out lại: lần trước bấm check out lúc '+hm(s.outAt)+' là nhầm, tôi làm tới lúc gửi yêu cầu này.',screen:'Chấm công',status:'pending',createdAt:new Date().toISOString(),shiftId:s.id,shiftDate:s.inAt,
-    evid:{kind:'out',at:TS(),geo:loc.geo||undefined,shiftId:s.id,redo:true,prevOut:msT(s.outAt)}});
-  try{await fbDb.ref().update({['requests/'+rid]:d,['requestPhoto/'+rid]:shot.img});toast('Đã gửi giờ ra mới, chờ quản lý duyệt')}
-  catch(x){alert('Chưa gửi được. Kiểm tra mạng rồi thử lại.');return}
-  renderStaff();
-}
 const REAL_OUT_H=16; // chỉ ghi giờ về thực tế trong vòng 16 giờ kể từ giờ vào
 const needRealOut=s=>!!(s&&s.outAt&&!s.kh&&s.pout!==true&&!s.realOut&&s.editedAt&&(Date.now()-new Date(s.inAt))<REAL_OUT_H*3600e3);
 async function staffRealOut(id){
@@ -907,8 +890,8 @@ function shiftCard(s,reqs,canReport){
     <div class="sp"><div class="b">${hm(s.inAt)} → ${s.outAt?hm(s.outAt):'…'} <span class="muted sm">· ${esc(shiftDept(s,ME))} · ${s.kh?'Khoán phòng':'Ca '+shiftInfo(s).ca}</span></div>
       <div class="sm">${s.kh?`<b>${roomsOf(s).length} phòng</b>${s.khOk&&s.khCredit!=null&&Math.abs(s.khCredit-roomsOf(s).length)>0.005?` · tính <b>${fmtRoom(s.khCredit)} phòng</b> (làm chung)`:''}${s.outAt?(s.khOk?' <span class="tag ok">Đã xác nhận</span>':' <span class="tag warn">Chờ xác nhận</span>'):' <span class="tag open">Đang làm</span>'}${roomsOf(s).length?`<div class="muted sm">${esc(roomsText(roomsOf(s)))}</div>`:''}`:s.outAt?`${fmtHM(shiftMinutes(s))} · <b>${money(shiftMoney(s))}đ</b>`:'<span class="tag open">Đang làm</span>'}
       ${s.rate!=null?' <span class="muted sm">· '+money(s.rate)+'đ/'+(s.kh?'phòng':'giờ')+'</span>':''}${clipTag(s)}${s.editedAt?' <span class="tag edit">Quản lý đã sửa</span>':''}${realOutTag(s)}${pend?' <span class="tag open">Đang chờ duyệt sửa giờ</span>':''}</div></div>
-    ${canReport&&!s.kh?`<div style="display:flex;flex-direction:column;gap:6px">${canRedoOut(s,reqs)?`<button class="btn orange sm" data-act="redoout" data-id="${s.id}">Check out lại</button>`:''}${!pend?`<button class="btn ghost sm" data-act="reqShift" data-id="${s.id}">Báo sai giờ</button>`:''}</div>`:''}</div>
-    ${reqs.some(r=>r.status==='pending'&&r.evid&&r.evid.redo&&r.evid.shiftId===s.id)?'<div class="sm" style="margin-top:4px"><span class="tag open">Đang chờ duyệt giờ ra mới</span></div>':''}</div>`;
+    ${canReport&&!s.kh?`<div style="display:flex;flex-direction:column;gap:6px">${!pend?`<button class="btn ghost sm" data-act="reqShift" data-id="${s.id}">Báo sai giờ</button>`:''}</div>`:''}</div>
+    ${reqs.some(r=>r.status==='pending'&&r.support&&r.shiftId===s.id)?'<div class="sm" style="margin-top:4px"><span class="tag open">Đang chờ quản lý xử lý báo lỗi</span></div>':''}</div>`;
 }
 function staffHome(mine,reqs){
   const now=new Date(),open=mine.find(s=>!s.outAt);
@@ -1048,10 +1031,20 @@ async function reqSupport(category='',prefill='',ev=null){
     <label for="supcat">Bạn gặp vấn đề ở đâu?</label><select id="supcat"><option value="">-- Chọn vấn đề --</option>${cats.map(c=>`<option ${c===category?'selected':''} value="${esc(c)}">${esc(c)}</option>`).join('')}</select>
     <label for="supshift">Lượt làm liên quan</label><select id="supshift"${ev&&ev.shiftId?' disabled':''}><option value="">— Không liên quan ca nào —</option>${recent.map(shOpt).join('')}</select>
     <label for="supnote">Mô tả vấn đề *</label><textarea id="supnote" rows="4" maxlength="1000" placeholder="Ví dụ: Tôi bấm Check out nhưng không được.">${esc(prefill)}</textarea>
-    ${ev&&ev.img?`<div class="row evprev" style="gap:10px;margin:8px 0;flex-wrap:nowrap"><img class="thumb" src="${ev.img}" alt="" style="width:64px;height:64px"><div class="sm"><b>Gửi kèm bằng chứng</b><div>${ev.geo?geoTag(ev.geo,'Vị trí'):'<span class="tag off">📍 Không lấy được vị trí</span>'}</div><div class="muted">Giờ gửi do máy chủ ghi, không sửa được.</div></div></div>`:''}
+    <div id="supev" class="evbox" style="margin:8px 0">
+      <div class="row evprev" id="supevp" style="gap:10px;flex-wrap:nowrap">${ev&&ev.img?`<img class="thumb" src="${ev.img}" alt="" style="width:64px;height:64px"><div class="sm"><b>Gửi kèm bằng chứng</b><div>${ev.geo?geoTag(ev.geo,'Vị trí'):'<span class="tag off">📍 Không lấy được vị trí</span>'}</div><div class="muted">Giờ gửi do máy chủ ghi, không sửa được.</div></div>`:'<div class="sm muted">Chụp ảnh ngay bây giờ để quản lý biết bạn đang có mặt và ghi đúng giờ (giờ do máy chủ ghi). Ví dụ: check out sai thì chụp ảnh lúc bạn thật sự ra về.</div>'}</div>
+      ${ev&&ev.img?'':'<div class="row" style="justify-content:flex-end;margin-top:6px"><button class="btn orange sm" id="supsnap" type="button">📸 Chụp ảnh xác nhận</button></div>'}</div>
     <p class="muted sm">Không nhập mật khẩu hoặc thông tin tài khoản ngân hàng. Xem phản hồi ở Chấm công hoặc Hồ sơ.</p>
     <div class="err" id="superr" role="alert"></div><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn ghost" data-x="close">Huỷ</button><button class="btn green" id="supsend">Gửi báo lỗi</button></div>`);
   const btn=$('#supsend',m),err=$('#superr',m);let busy=false;
+  /* Check in / Check out: nhân viên chụp ảnh ngay trong form để chứng minh có mặt (giờ do máy chủ ghi lúc gửi) */
+  const evBox=$('#supev',m),syncEv=()=>{const c=$('#supcat',m).value,ck=c==='Check in'||c==='Check out';if(evBox)evBox.hidden=!ck&&!(ev&&ev.img)};
+  $('#supcat',m).onchange=syncEv;syncEv();
+  const snapBtn=$('#supsnap',m);if(snapBtn)snapBtn.onclick=async()=>{
+    const loc=await checkLocation();if(!loc.ok)return;
+    const shot=await openCamera({title:'Chụp ảnh xác nhận',label:$('#supcat',m).value.toUpperCase()||'BÁO LỖI',name:ME.name});if(!shot)return;
+    ev={...(ev||{}),img:shot.img,geo:loc.geo||null,taken:true};
+    $('#supevp',m).innerHTML=`<img class="thumb" src="${ev.img}" alt="" style="width:64px;height:64px"><div class="sm"><b>Đã chụp ảnh</b><div>${ev.geo?geoTag(ev.geo,'Vị trí'):'<span class="tag off">📍 Không lấy được vị trí</span>'}</div><div class="muted">Giờ do máy chủ ghi lúc bấm Gửi.</div></div>`;snapBtn.textContent='📸 Chụp lại';};
   btn.onclick=async()=>{if(busy)return;const category=$('#supcat',m).value,note=$('#supnote',m).value.trim();
     if(!cats.includes(category)){err.textContent='Vui lòng chọn vấn đề.';return}
     if(!note){err.textContent='Vui lòng mô tả vấn đề.';return}
@@ -1059,8 +1052,12 @@ async function reqSupport(category='',prefill='',ev=null){
     const shiftId=(ev&&ev.shiftId)||$('#supshift',m).value||undefined;
     const rec=clean({id:uid(),userId:ME.id,type:'shift',support:true,category,note:note.slice(0,1000),screen,status:'pending',createdAt:new Date().toISOString(),shiftId,shiftDate:shiftId?(recent.find(x=>x.id===shiftId)||{}).inAt:undefined});
     const withEv=ev&&ev.img&&(category==='Check in'||category==='Check out');
+    if(withEv&&ev.taken){const sh=shiftId&&recent.find(x=>x.id===shiftId);
+      if(category==='Check out'){if(!sh){err.textContent='Chọn lượt làm cần sửa giờ ra.';busy=false;btn.disabled=false;return}
+        ev.shiftId=sh.id;if(sh.outAt){ev.redo=true;ev.prevOut=msT(sh.outAt)}}
+      else if(!sh){const a=assigned(ME)[0];ev.asg=a?{dept:a.dept,type:a.type,unit:a.unit,rate:a.rate}:null}}
     try{if(withEv){const k=category==='Check in'?'in':'out',d={...rec};delete d.id;
-        d.evid=clean({kind:k,at:TS(),geo:ev.geo||undefined,shiftId:k==='out'?ev.shiftId||undefined:undefined,sk:k==='in'?ev.sk||undefined:undefined,kh:ev.kh||undefined,asg:k==='in'?ev.asg||undefined:undefined,redo:ev.redo||undefined,prevOut:ev.prevOut||undefined});
+        d.evid=clean({kind:k,at:TS(),geo:ev.geo||undefined,shiftId:k==='out'||ev.taken?ev.shiftId||shiftId||undefined:undefined,sk:k==='in'?ev.sk||undefined:undefined,kh:ev.kh||undefined,asg:k==='in'?ev.asg||undefined:undefined,redo:ev.redo||undefined,prevOut:ev.prevOut||undefined});
         await fbDb.ref().update({['requests/'+rec.id]:d,['requestPhoto/'+rec.id]:ev.img})}
       else await DB.put('requests',rec)}
     catch(e){err.textContent='Chưa gửi được báo lỗi. Kiểm tra mạng rồi thử lại.';busy=false;btn.disabled=false;return}
@@ -1198,6 +1195,7 @@ function evidHTML(r,S2,U){
       else if(s.outAt&&e.redo&&CAN.editShift()&&CAN.decide(r))act=`<button class="btn green sm" data-act="reqUseTime" data-id="${r.id}">✓ Đổi giờ ra ${hm(s.outAt)} → ${hm(at)}</button>`;
       else if(new Date(at)<=new Date(s.inAt))act='<span class="tag warn">Giờ gửi trước giờ vào ca</span>';
       else if(CAN.editShift()&&CAN.decide(r))act=`<button class="btn green sm" data-act="reqUseTime" data-id="${r.id}">✓ Dùng ${hm(at)} làm giờ ra</button>`;
+    }else if(e.shiftId){const s2=S2[e.shiftId];act=s2?`<span class="muted sm">Ca liên quan vào ${hm(s2.inAt)} ${dm(s2.inAt)}.</span> ${CAN.editShift()?`<button class="btn ghost sm" data-act="editShift" data-id="${s2.id}">Sửa ca</button>`:''}`:'';
     }else{
       const busy=REQ_SHIFTS.some(x=>x.userId===r.userId&&(!x.outAt||new Date(x.outAt)>new Date(at))&&new Date(x.inAt)<=new Date(at));
       if(busy)act='<span class="muted sm">Nhân sự đã có ca đang mở hoặc trùng giờ này.</span>';
@@ -1206,7 +1204,7 @@ function evidHTML(r,S2,U){
   }
   return `<div class="evbox${flags.length?' evwarn':''}"><div class="row" style="gap:10px;flex-wrap:nowrap;align-items:flex-start">
     ${img?`<img class="thumb evimg" src="${img}" alt="" style="width:72px;height:72px;cursor:zoom-in" onclick="modal('<img src=&quot;'+this.src+'&quot; style=&quot;width:100%;border-radius:12px&quot;><div class=&quot;row&quot; style=&quot;justify-content:flex-end;margin-top:8px&quot;><button class=&quot;btn ghost&quot; data-x=&quot;close&quot;>Đóng</button></div>')">`:'<div class="thumb" style="width:72px;height:72px;display:grid;place-items:center" title="Không có ảnh">📷</div>'}
-    <div class="sm" style="flex:1"><b>${e.redo?'Check out lại':'Bằng chứng '+(e.kind==='out'?'check out':'check in')}</b>${e.redo&&e.prevOut?` · lần trước ra lúc <s>${hm(isoT(e.prevOut))}</s>`:''} · máy chủ ghi lúc <b>${hms(at)} ${dm(at)}</b>
+    <div class="sm" style="flex:1"><b>${e.redo?'Check out sai, đề nghị giờ ra mới':'Bằng chứng '+(e.kind==='out'?'check out':'check in')}</b>${e.redo&&e.prevOut?` · lần trước ra lúc <s>${hm(isoT(e.prevOut))}</s>`:''} · máy chủ ghi lúc <b>${hms(at)} ${dm(at)}</b>
       <div style="margin:3px 0">${geoTag(e.geo,'Vị trí')}${e.kind==='out'&&s?` <span class="muted">· ca vào ${hm(s.inAt)}${s.sk?' · ca '+shiftLabel(s.sk):''}</span>`:''}</div>
       ${flags.map(f=>`<span class="tag warn">⚠ ${esc(f)}</span>`).join(' ')}</div></div>
     ${act?`<div class="row" style="justify-content:flex-end;margin-top:6px">${act}</div>`:''}</div>`;
@@ -1228,12 +1226,12 @@ async function reqUseTime(id){
     if(s.outAt&&!e.redo)return alert('Ca đã có giờ ra '+hm(s.outAt)+'. Nếu cần, bấm Sửa ở tab Chấm công.');
     if(e.redo&&s.outAt&&new Date(at)<=new Date(s.outAt))return alert('Giờ ra hiện tại đã muộn hơn giờ check out lại.');
     if(new Date(at)<=new Date(s.inAt))return alert('Giờ gửi báo lỗi trước giờ vào ca, không dùng được.');
-    if(e.redo){if(!confirm(`Đổi giờ ra của ${u.name} từ ${hm(s.outAt)} thành ${hm(at)} ${dm(at)}?\nNhân viên check out lại (ảnh + vị trí: ${geoTxt}). Ảnh check out cũ vẫn được giữ để đối chiếu.`))return;
+    if(e.redo){if(!confirm(`Đổi giờ ra của ${u.name} từ ${hm(s.outAt)} thành ${hm(at)} ${dm(at)}?\nNhân viên báo check out sai, có ảnh xác nhận (vị trí: ${geoTxt}). Ảnh check out cũ vẫn được giữ để đối chiếu.`))return;
       const old=await val('shiftPhoto/'+s.id+'/out').catch(()=>null);if(old)await fbDb.ref('shiftPhoto/'+s.id+'/out0').set(old);}
     else if(!confirm(phone?`Ghi giờ ra ${hm(at)} ${dm(at)} cho ${u.name}?\n⚠ Đây là giờ trên điện thoại của nhân viên lúc gửi báo lỗi, KHÔNG có ảnh hay định vị. Chỉ dùng khi bạn đã xác nhận họ có mặt.`:`Ghi giờ ra ${hm(at)} ${dm(at)} cho ${u.name}?\nẢnh báo lỗi sẽ dùng làm ảnh check out (vị trí: ${geoTxt}).`))return;
     if(!s.orig)s.orig={inAt:s.inAt,outAt:s.outAt,sk:s.sk||null};
     const before=shSnap(s);s.outAt=at;if(img)s.outPhoto=img;if(e.geo)s.outGeo=e.geo;
-    logEdit(s,before,e.redo?`Nhân viên check out lại (bấm nhầm lần trước lúc ${hm(isoT(e.prevOut))}): máy chủ ghi ${hms(at)}, có ảnh, vị trí ${geoTxt}`:phone?`Theo báo lỗi check out của nhân viên: giờ điện thoại ${hms(at)}, không có ảnh/định vị`:`Theo báo lỗi check out của nhân viên: máy chủ ghi ${hms(at)}, có ảnh, vị trí ${geoTxt}`);
+    logEdit(s,before,e.redo?`Theo báo lỗi check out sai của nhân viên (lần trước ra lúc ${hm(isoT(e.prevOut))}): ảnh xác nhận máy chủ ghi ${hms(at)}, vị trí ${geoTxt}`:phone?`Theo báo lỗi check out của nhân viên: giờ điện thoại ${hms(at)}, không có ảnh/định vị`:`Theo báo lỗi check out của nhân viên: máy chủ ghi ${hms(at)}, có ảnh, vị trí ${geoTxt}`);
     await DB.put('shifts',s);
   }else{
     if(!CAN.addShift())return alert('Cần quyền Thêm ca thủ công.');
@@ -1508,7 +1506,7 @@ async function viewShift(id){
     ${s.kh?`<p class="muted sm">${esc(shiftDept(s,u))} · Khoán phòng (tính theo số phòng, không tính giờ)${s.outAt?'':' · đang làm'}${s.khOk?` · <span class="tag ok">Đã xác nhận</span> ${esc(s.khOk.by||'')} ${hm(s.khOk.at)} ${dm(s.khOk.at)}`:s.outAt?' · <span class="tag warn">Chờ xác nhận</span>':''}</p>
     <div class="rbox"><b>${roomsOf(s).length} phòng đã báo</b>${roomsOf(s).length?Object.entries(roomsByKhu(roomsOf(s))).map(([k,rs])=>`<div class="sm"><span class="muted">Khu ${k}:</span> ${rs.join(', ')}</div>`).join(''):'<div class="muted sm">Chưa báo phòng nào.</div>'}</div>`
     :`<p class="muted sm">${esc(shiftDept(s,u))} · Ca ${shiftInfo(s).ca}${s.sk?'':' <span class="tag warn">Chưa chọn ca</span>'} · Số giờ: <b>${s.outAt?fmtHM(shiftMinutes(s)):'đang làm'}</b>${clipTag(s)}${CAN.viewPay()?` · Tiền: <b>${s.outAt?money(shiftMoney(s))+'đ':'–'}</b>`:''}</p>`}
-    <div class="cmp${(s.realOut&&s.realOut.at)||out0?' cmp4':''}">${fig(u.photo,'<b>Ảnh gốc hồ sơ</b>')}${fig(s.inPhoto,'<b>Check in</b> '+hms(s.inAt))}${fig(s.outPhoto,s.outAt?'<b>Check out</b> '+hms(s.outAt)+' '+dm(s.outAt)+(s.pout?'':' <span class="muted">(quản lý chốt)</span>'):'Chưa check out')}${out0?fig(out0,'<b>Check out lần đầu</b><br><span class="muted">bấm nhầm, đã thay</span>'):''}${s.realOut&&s.realOut.at?fig(ph.real,'<b>Về thực tế</b> '+hms(isoT(s.realOut.at))+' '+dm(isoT(s.realOut.at))+'<br><span class="muted">không tính lương</span>'):''}</div>
+    <div class="cmp${(s.realOut&&s.realOut.at)||out0?' cmp4':''}">${fig(u.photo,'<b>Ảnh gốc hồ sơ</b>')}${fig(s.inPhoto,'<b>Check in</b> '+hms(s.inAt))}${fig(s.outPhoto,s.outAt?'<b>Check out</b> '+hms(s.outAt)+' '+dm(s.outAt)+(s.pout?'':' <span class="muted">(quản lý chốt)</span>'):'Chưa check out')}${out0?fig(out0,'<b>Check out lần đầu</b><br><span class="muted">báo sai, đã thay</span>'):''}${s.realOut&&s.realOut.at?fig(ph.real,'<b>Về thực tế</b> '+hms(isoT(s.realOut.at))+' '+dm(isoT(s.realOut.at))+'<br><span class="muted">không tính lương</span>'):''}</div>
     ${s.manual?'':`<p class="sm">${geoTag(s.inGeo,'Vào')} ${s.outAt&&s.pout?geoTag(s.outGeo,'Ra'):''} ${s.realOut?geoTag(s.realOut.geo,'Về thực tế'):''} <span class="muted">(bấm để mở bản đồ)</span></p>`}${s.realOut&&s.realOut.at?`<p class="sm">${realOutTag(s)} <span class="muted">Giờ ra tính lương: <b>${hm(s.outAt)}</b> (quản lý chốt). Giờ về thực tế chỉ để đối chiếu, không đổi lương.</span></p>`:''}
     ${histHTML(s)}
     ${CAN.editShift()?`<div class="row" style="justify-content:flex-end;margin-top:10px">${s.kh?`<button class="btn ghost" data-x="close" onclick="editRooms('${s.id}')">Sửa phòng</button>`:''}<button class="btn ghost" data-x="close" data-act="editShift" data-id="${s.id}">Sửa giờ</button></div>`:''}`,{wide:true});
@@ -2544,7 +2542,7 @@ const ACTS={
   stab(d){STAB=d.tab;renderStaff();window.scrollTo(0,0)},
   smonth(d){const [y,m]=SMONTH.split('-').map(Number);const n=new Date(y,m-1+(+d.d),1);SMONTH=ymd(n).slice(0,7);renderStaff()},
   reqSupport(){reqSupport()},reqProfile(){reqProfile()},reqShift(d){reqShift(d.id)},reqCancel(d){reqCancel(d.id)},
-  reqApprove(d){decideReq(d.id,true)},reqUseTime(d){reqUseTime(d.id)},realout(d){staffRealOut(d.id)},redoout(d){staffRedoOut(d.id)},reqReject(d){decideReq(d.id,false)},install(){installApp()},
+  reqApprove(d){decideReq(d.id,true)},reqUseTime(d){reqUseTime(d.id)},realout(d){staffRealOut(d.id)},reqReject(d){decideReq(d.id,false)},install(){installApp()},
   chpw(){changePwModal(false)},
   checkin(d){staffCheck('in',d.mode)},checkout(){staffCheck('out')},srooms(){staffRooms()},
   tab(d){TAB=d.tab;renderAdmin()},
