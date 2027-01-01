@@ -78,7 +78,7 @@
           ".write": "auth != null && root.child('staff').child(root.child('uids').child(auth.uid).val()+'').child('active').val() === true && data.parent().child('userId').val() === root.child('uids').child(auth.uid).val() && data.parent().child('kh').val() === true && !data.parent().child('outAt').exists() && !data.parent().child('khOk').exists() && (!newData.exists() || newData.hasChildren())"
         },
         "pout": {
-          ".write": "auth != null && root.child('staff').child(root.child('uids').child(auth.uid).val()+'').child('active').val() === true && data.parent().child('userId').val() === root.child('uids').child(auth.uid).val() && !data.exists() && newData.val() === true"
+          ".write": "auth != null && root.child('staff').child(root.child('uids').child(auth.uid).val()+'').child('active').val() === true && data.parent().child('userId').val() === root.child('uids').child(auth.uid).val() && (!data.exists() || data.val() === false) && !data.parent().child('outAt').exists() && newData.val() === true"
         },
         "outGeo": {
           ".write": "auth != null && root.child('staff').child(root.child('uids').child(auth.uid).val()+'').child('active').val() === true && data.parent().child('userId').val() === root.child('uids').child(auth.uid).val() && !data.exists() && newData.hasChildren(['lat', 'lng'])"

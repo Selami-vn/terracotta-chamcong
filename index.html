@@ -368,7 +368,9 @@ function toShift(s){const d={...s};delete d.id;delete d.inPhoto;delete d.outPhot
   d.inAt=msT(s.inAt);d.outAt=msT(s.outAt);d.editedAt=msT(s.editedAt);d.createdAt=msT(s.createdAt);
   if(s.orig)d.orig={inAt:msT(s.orig.inAt),outAt:msT(s.orig.outAt),sk:s.orig.sk||null};
   if(s.hist)d.hist=s.hist.map(h=>({...h,at:msT(h.at),from:h.from?{...h.from,inAt:msT(h.from.inAt),outAt:msT(h.from.outAt)}:null,to:h.to?{...h.to,inAt:msT(h.to.inAt),outAt:msT(h.to.outAt)}:null}));
-  d.pin=!!(s.inPhoto||(s.pin&&!('inPhoto' in s)));d.pout=!!(s.outPhoto||(s.pout&&!('outPhoto' in s)));return clean(d)}
+  d.pin=!!(s.inPhoto||(s.pin&&!('inPhoto' in s)));d.pout=!!(s.outPhoto||(s.pout&&!('outPhoto' in s)));
+  if(!d.pout)delete d.pout; // không ghi pout:false: ca đang làm bị Sửa vẫn phải check out được (quy tắc chỉ cho ghi pout khi chưa có)
+  return clean(d)}
 /* Tạo tài khoản đăng nhập Firebase cho nhân sự bằng một phiên phụ, để admin không bị đăng xuất */
 async function createAuth(sid,v,pw){
   const sec=firebase.apps.find(a=>a.name==='sec')||firebase.initializeApp(FB_CONFIG,'sec');
