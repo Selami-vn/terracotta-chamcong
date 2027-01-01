@@ -119,7 +119,8 @@
           "at": {
             ".validate": "(!data.exists() && newData.val() === now) || (data.exists() && newData.val() === data.val())"
           }
-        }
+        },
+        ".validate": "data.exists() || newData.child('support').val() !== true || (newData.child('category').val() !== 'Check in' && newData.child('category').val() !== 'Check out') || newData.child('evid').exists() || (newData.child('confirm/who').isString() && newData.child('confirm/who').val().length >= 3 && newData.child('confirm/real').isString())"
       }
     },
     "requestPhoto": {

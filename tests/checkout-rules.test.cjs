@@ -42,6 +42,11 @@ T('QL xử lý báo lỗi (giữ nguyên giờ máy chủ)',E.write(withReq,{'re
 T('QL sửa giờ máy chủ của bằng chứng',E.write(withReq,{'requests/r1/evid/at':NOW-5*H},uidOf.Q,NOW),false);
 T('QL ghi giờ ra theo bằng chứng (ảnh thành ảnh check out)',E.write(withReq,{'shifts/s1':{...base().shifts.s1,outAt:NOW-H,pout:true,outGeo:{lat:1,lng:2}},'shiftPhoto/s1/out':'data:img'},uidOf.Q,NOW),true);
 T('NV gửi báo lỗi thường (không bằng chứng)',E.write(base(),{'requests/r2':{userId:'sA',type:'shift',support:true,category:'Khác',note:'x',status:'pending',createdAt:'x'}},uidOf.A,NOW),true);
+T('NV gửi báo lỗi Check out không ảnh, không người xác nhận (app cũ)',E.write(base(),{'requests/r3':{userId:'sA',type:'shift',support:true,category:'Check out',note:'Tôi chưa lưu được Check out.',status:'pending',createdAt:'x'}},uidOf.A,NOW),false);
+T('NV gửi báo lỗi Check out khai giờ + người xác nhận',E.write(base(),{'requests/r3':{userId:'sA',type:'shift',support:true,category:'Check out',note:'x',status:'pending',createdAt:'x',shiftId:'s1',confirm:{why:'late',real:'2027-01-01T05:00:00Z',who:'Chị Vy'}}},uidOf.A,NOW),true);
+T('NV gửi báo lỗi Check out với tên xác nhận trống',E.write(base(),{'requests/r3':{userId:'sA',type:'shift',support:true,category:'Check out',note:'x',status:'pending',createdAt:'x',confirm:{why:'late',real:'2027-01-01T05:00:00Z',who:''}}},uidOf.A,NOW),false);
+const legacy={...base(),requests:{r4:{userId:'sA',type:'shift',support:true,category:'Check out',note:'x',status:'pending',createdAt:'x'}}};
+T('QL yêu cầu bổ sung cho báo lỗi cũ không ảnh',E.write(legacy,{'requests/r4':{...legacy.requests.r4,status:'rejected',askMore:true,decidedBy:'QL Vy'}},uidOf.Q,NOW),true);
 T('NV huỷ báo lỗi đang chờ + xoá ảnh',E.write(withReq,{'requests/r1':null,'requestPhoto/r1':null},uidOf.A,NOW),true);
 // 4. giờ về thực tế khi QL đã chốt giờ ra
 const closed={...base(),shifts:{s1:{...editedNew,outAt:NOW-2*H}}};
