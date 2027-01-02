@@ -1068,6 +1068,8 @@ function pickShift(a){
 async function reqMissed(a){
  const m=modal(`<h3>Đề xuất điều chỉnh chấm công</h3><p class="muted sm">Gửi Terracotta xem xét ca không chấm được.</p><p><b>${esc(a.dept)}</b> · ${money(a.rate)}đ/${a.unit==='room'?'phòng':'giờ'}</p><label>Ca thực tế</label><select id="qsk">${shiftsFor(a.dept).map(x=>`<option value="${x[0]}">${shiftLabel(x[0])}</option>`).join('')}</select><div class="grid2"><div><label>Giờ vào đúng</label><input id="qi" type="datetime-local" value="${today()}T07:00"></div><div><label>Giờ ra đúng</label><input id="qo" type="datetime-local" value="${today()}T12:00"></div></div><label>Lý do</label><textarea id="qn" rows="3"></textarea><div class="err" id="qe"></div><div class="row" style="justify-content:flex-end"><button class="btn ghost" data-x="close">Huỷ</button><button class="btn" id="qsend">Gửi</button></div>`);
  $('#qsend',m).onclick=async()=>{const i=$('#qi',m).value,o=$('#qo',m).value,n=$('#qn',m).value.trim(),sk=$('#qsk',m).value;if(!i||!o||o<=i||!n||!sk)return $('#qe',m).textContent='Nhập đủ ca, giờ vào/ra và lý do.';
+ if(new Date(o)>Date.now()+5*60e3)return $('#qe',m).textContent='Giờ ra không được sau thời điểm hiện tại.';
+ if(new Date(o)-new Date(i)>20*3600e3)return $('#qe',m).textContent='Một ca không được dài quá 20 giờ. Kiểm tra lại ngày.';
  await DB.put('requests',{id:uid(),userId:ME.id,type:'shift',missed:true,shiftDate:new Date(i).toISOString(),assignment:a,sk,current:{},proposed:{inAt:new Date(i).toISOString(),outAt:new Date(o).toISOString()},note:n,status:'pending',createdAt:new Date().toISOString()});m.close();toast('Đã gửi đề xuất cho Terracotta');renderStaff()};
 }
 
@@ -1222,24 +1224,33 @@ async function reqProfile(){
   };
 }
 async function reqShift(id){
-  const s=await DB.get('shifts',id);if(!s||s.userId!==ME.id)return;
-  const m=modal(`<h3>Báo sai giờ · ${dmy(s.inAt)}</h3><p class="muted sm">Giờ app ghi nhận: vào <b>${hm(s.inAt)}</b>, ra <b>${s.outAt?hm(s.outAt):'chưa check out'}</b>. Nhập giờ đúng và lý do, quản lý sẽ kiểm tra.</p>
-    <div class="grid2"><div><label>Giờ vào đúng</label><input type="datetime-local" id="ri" value="${toInput(s.inAt)}"></div><div><label>Giờ ra đúng</label><input type="datetime-local" id="ro" value="${s.outAt?toInput(s.outAt):''}"></div></div>
-    ${s.kh?'':`<label>Ca đúng</label><select id="rsk">${(()=>{const L=shiftsFor(s.dept||ME.dept).slice();if(s.sk&&!L.some(x=>x[0]===s.sk)&&shiftDef(s.sk))L.unshift(shiftDef(s.sk));return (s.sk?'':'<option value="">— Chưa chọn ca —</option>')+L.map(([k,a,b])=>`<option value="${k}" ${k===s.sk?'selected':''}>Ca ${shiftLabel(k)} (${a}–${b})${k===s.sk?' · đang ghi':''}</option>`).join('')})()}</select>
-    <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="rov" style="width:auto" ${s.allowOver?'checked':''}> Xin tính cả giờ làm thêm ngoài khung ca</label>`}
-    <label>Lý do (bắt buộc)</label><input id="rn" placeholder="VD: Chọn nhầm ca 7h–12h, làm đúng ca 7h–15h / Làm thêm tới 22:00, chị Oanh biết">
+  const s=await DB.get('shifts',id);if(!s||s.userId!==ME.id)return;const open=!s.outAt;
+  const m=modal(`<h3>Báo sai giờ · ${dmy(s.inAt)}</h3><p class="muted sm">App ghi nhận: ${s.kh?'':`<b>${s.sk?'Ca '+shiftLabel(s.sk):'chưa chọn ca'}</b>, `}vào <b>${hm(s.inAt)}</b>, ra <b>${s.outAt?hm(s.outAt):'chưa check out'}</b>. Chỉ sửa phần bị sai, quản lý sẽ kiểm tra.</p>
+    ${s.kh?'':`<label for="rsk">Ca đúng <span class="muted sm">(chọn nhầm ca thì đổi ở đây)</span></label><select id="rsk">${(()=>{const L=shiftsFor(s.dept||ME.dept).slice();if(s.sk&&!L.some(x=>x[0]===s.sk)&&shiftDef(s.sk))L.unshift(shiftDef(s.sk));return (s.sk?'':'<option value="">— Chưa chọn ca —</option>')+L.map(([k,a,b])=>`<option value="${k}" ${k===s.sk?'selected':''}>Ca ${shiftLabel(k)} (${a}–${b})${k===s.sk?' · đang chọn':''}</option>`).join('')})()}</select>`}
+    <div class="grid2"><div><label for="ri">Giờ vào đúng</label><input type="datetime-local" id="ri" value="${toInput(s.inAt)}"></div><div><label for="ro">Giờ ra đúng${open?' <span class="muted sm">(để trống)</span>':''}</label><input type="datetime-local" id="ro" value="${s.outAt?toInput(s.outAt):''}"></div></div>
+    ${open?'<div class="hint" style="margin-top:6px">Bạn đang trong ca: <b>để trống giờ ra</b>. Khi về, bấm <b>Check out</b> như bình thường, app lấy đúng giờ check out có ảnh.</div>':''}
+    ${s.kh?'':`<label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="rov" style="width:auto" ${s.allowOver?'checked':''}> Xin tính cả giờ làm thêm ngoài khung ca</label>`}
+    <label for="rn">Lý do (bắt buộc)</label><input id="rn" placeholder="VD: Chọn nhầm ca 7h–12h, làm đúng ca 7h–15h / Làm thêm tới 22:00, chị Oanh biết">
     <div class="err" id="rerr"></div>
     <div class="row" style="justify-content:flex-end"><button class="btn ghost" data-x="close">Huỷ</button><button class="btn" id="rgo">Gửi</button></div>`);
   $('#rgo',m).onclick=async()=>{
-    const vi=$('#ri',m).value,vo=$('#ro',m).value,note=$('#rn',m).value.trim(),err=$('#rerr',m);
+    const vi=$('#ri',m).value,vo=$('#ro',m).value,note=$('#rn',m).value.trim(),err=$('#rerr',m),now=Date.now();
     const sk=$('#rsk',m)?$('#rsk',m).value||null:(s.sk||null),ov=$('#rov',m)?$('#rov',m).checked:!!s.allowOver;
-    if(!vi||!vo)return err.textContent='Nhập đủ giờ vào và giờ ra.';
-    if(new Date(vo)<=new Date(vi))return err.textContent='Giờ ra phải sau giờ vào.';
-    const pin=new Date(vi).toISOString(),pout=new Date(vo).toISOString();
-    const sameT=(a,b)=>!!a&&!!b&&toInput(a)===toInput(b);
+    if(!vi)return err.textContent='Nhập giờ vào.';
+    if(!open&&!vo)return err.textContent='Nhập giờ ra.';
+    const pin=new Date(vi).toISOString(),pout=vo?new Date(vo).toISOString():null;
+    if(new Date(pin)>now+5*60e3)return err.textContent='Giờ vào không được sau thời điểm hiện tại.';
+    if(pout){
+      if(new Date(pout)<=new Date(pin))return err.textContent='Giờ ra phải sau giờ vào.';
+      if(new Date(pout)>now+5*60e3)return err.textContent='Giờ ra không được sau thời điểm hiện tại.';
+      if(open&&Math.abs(new Date(pout)-now)<15*60e3)return err.textContent='Bạn đang trong ca. Nếu bạn ra về bây giờ, hãy bấm Check out. Nếu chỉ đổi ca, để trống giờ ra.';
+      if(new Date(pout)-new Date(pin)>20*3600e3)return err.textContent='Một ca không được dài quá 20 giờ. Kiểm tra lại ngày của giờ ra.';
+    }
+    const sameT=(a,b)=>(!a&&!b)||(!!a&&!!b&&toInput(a)===toInput(b));
     if(sameT(pin,s.inAt)&&sameT(pout,s.outAt)&&sk===(s.sk||null)&&ov===!!s.allowOver)return err.textContent='Bạn chưa thay đổi gì. Sửa giờ, chọn ca đúng hoặc tick làm thêm giờ.';
     if(!note)return err.textContent='Vui lòng ghi lý do.';
-    await DB.put('requests',clean({id:uid(),userId:ME.id,type:'shift',shiftId:s.id,shiftDate:s.inAt,current:{inAt:s.inAt,outAt:s.outAt,sk:s.sk||null,ov:!!s.allowOver},proposed:{inAt:pin,outAt:pout,sk,ov},note,status:'pending',createdAt:new Date().toISOString()}));
+    if($('#rsk',m)&&sk===(s.sk||null)&&/ca|\d{1,2}\s*(h|g|:00)?\s*[-–]\s*\d{1,2}/i.test(note)&&!confirm('Lý do có nhắc tới ca, nhưng bạn chưa đổi ô "Ca đúng" (vẫn là '+(s.sk?'ca '+shiftLabel(s.sk):'chưa chọn ca')+').\nBấm Huỷ để chọn lại ca, hoặc OK để vẫn gửi.'))return;
+    await DB.put('requests',clean({id:uid(),userId:ME.id,type:'shift',shiftId:s.id,shiftDate:s.inAt,current:{inAt:s.inAt,outAt:s.outAt||null,sk:s.sk||null,ov:!!s.allowOver},proposed:{inAt:pin,outAt:pout||undefined,sk,ov},note,status:'pending',createdAt:new Date().toISOString()}));
     m.close();toast('Đã gửi, chờ quản lý duyệt');renderStaff();
   };
 }
@@ -1265,6 +1276,39 @@ function installApp(){
 /* ---- Admin: duyệt yêu cầu ---- */
 let REQ_SHIFTS=[],REQ_ALL=[];
 /* Bảng so sánh của yêu cầu Báo sai giờ: lúc gửi → nhân viên đề nghị (→ hiện tại nếu đã xử lý), kèm giờ công và tiền */
+/* Duyệt báo sai giờ làm gì với ca: từng ô (giờ vào, giờ ra, ca, làm thêm) chỉ đổi khi nhân viên đề nghị đổi
+   VÀ ô đó vẫn như lúc gửi. Ô đã đổi sau khi gửi (nhân viên tự check out, báo lỗi đã xử lý...) thì giữ nguyên. */
+function reqPlan(r,s){
+  const cur=r.current||{},pro=r.proposed||{},same=(a,b)=>(!a&&!b)||(!!a&&!!b&&toInput(a)===toInput(b));
+  const curSk=cur.sk!==undefined?cur.sk:(s.sk||null),curOv=cur.ov!==undefined?!!cur.ov:!!s.allowOver;
+  const nx={inAt:s.inAt,outAt:s.outAt||null,sk:s.sk||null,allowOver:!!s.allowOver},kept=[],warn=[],ch=[];
+  const hasCur=!!r.current&&'inAt' in cur,ref=hasCur?cur:{inAt:s.inAt,outAt:s.outAt||null};
+  if(pro.inAt&&!same(pro.inAt,ref.inAt)){
+    if(hasCur&&!same(s.inAt,cur.inAt))kept.push('Giờ vào đã đổi thành '+hm(s.inAt)+' sau khi nhân viên gửi, giữ nguyên.');
+    else{nx.inAt=pro.inAt;ch.push('Giờ vào: '+hm(s.inAt)+' → '+hm(pro.inAt)+' '+dm(pro.inAt))}}
+  if(pro.outAt&&!same(pro.outAt,ref.outAt)){
+    if(hasCur&&!cur.outAt&&s.outAt)kept.push('Nhân viên đề nghị giờ ra '+hm(pro.outAt)+' lúc ca còn đang làm, sau đó đã check out lúc '+hm(s.outAt)+' '+dm(s.outAt)+'. Giữ giờ check out thật.');
+    else if(hasCur&&cur.outAt&&!same(s.outAt,cur.outAt))kept.push('Giờ ra đã đổi thành '+(s.outAt?hm(s.outAt):'chưa check out')+' sau khi nhân viên gửi, giữ nguyên.');
+    else{nx.outAt=pro.outAt;ch.push('Giờ ra: '+(s.outAt?hm(s.outAt):'chưa check out')+' → '+hm(pro.outAt)+' '+dm(pro.outAt));if(!s.outAt)warn.push('Ca đang mở: duyệt sẽ chốt giờ ra '+hm(pro.outAt)+', nhân viên không check out được nữa.')}}
+  if('sk' in pro&&pro.sk&&pro.sk!==curSk){
+    if((s.sk||null)!==curSk)kept.push('Ca đã đổi thành '+(s.sk?shiftLabel(s.sk):'chưa chọn')+' sau khi nhân viên gửi, giữ nguyên.');
+    else{nx.sk=pro.sk;ch.push('Ca: '+(s.sk?shiftLabel(s.sk):'chưa chọn')+' → '+shiftLabel(pro.sk))}}
+  if('ov' in pro&&!!pro.ov!==curOv){
+    if(!!s.allowOver!==curOv)kept.push('Phần làm thêm đã được đổi sau khi nhân viên gửi, giữ nguyên.');
+    else{nx.allowOver=!!pro.ov;ch.push('Tính giờ ngoài khung ca: '+(pro.ov?'Có':'Không'))}}
+  const t={...s,...nx},bad=[];
+  if(nx.outAt){
+    if(new Date(nx.outAt)<=new Date(nx.inAt))bad.push('Giờ ra trước giờ vào.');
+    if(new Date(nx.outAt)>Date.now()+5*60e3)bad.push('Giờ ra ở tương lai.');
+    const dur=(new Date(nx.outAt)-new Date(nx.inAt))/60000;
+    if(dur>20*60)warn.push('Ca dài '+fmtHM(Math.round(dur))+', kiểm tra lại ngày.');
+    if(!s.kh){const mn=shiftMinutes(t),mo=t.rate!=null?shiftMoney(t):null;
+      if(mn<60)warn.push('Sau khi duyệt chỉ còn '+fmtHM(mn)+' giờ công'+(mo===0?', tiền 0đ':'')+'.');
+      else if(mo===0&&t.rate>0)warn.push('Sau khi duyệt tiền công bằng 0đ.')}}
+  return {next:nx,ch,kept,warn,bad,shift:t};
+}
+function planText(P,u){const t=P.shift,res=t.outAt&&!t.kh?'\nKết quả: '+fmtHM(shiftMinutes(t))+' giờ công · '+(t.rate!=null?money(shiftMoney(t))+'đ':'')+' ('+(t.sk?'ca '+shiftLabel(t.sk)+', ':'')+hm(t.inAt)+'–'+hm(t.outAt)+')':(t.outAt?'':'\nCa vẫn đang mở, nhân viên check out như bình thường.');
+  return (u?u.name+'\n':'')+(P.ch.length?'Sẽ đổi:\n· '+P.ch.join('\n· '):'Không đổi gì trên ca.')+(P.kept.length?'\n\nGiữ nguyên:\n· '+P.kept.join('\n· '):'')+res+(P.warn.length?'\n\n⚠ '+P.warn.join('\n⚠ '):'')}
 function reqCompareHTML(r,s,u){
   const cur=r.current||{},pro=r.proposed||{};
   const base=s||{id:r.shiftId,userId:r.userId,inAt:cur.inAt,outAt:cur.outAt,rate:null};
@@ -1272,16 +1316,19 @@ function reqCompareHTML(r,s,u){
   // yêu cầu gửi bằng form cũ không lưu ca: lấy ca/làm thêm trước lần sửa đầu tiên sau khi gửi
   const h1=(s&&Array.isArray(s.hist)?s.hist:[]).find(h=>h&&h.from&&new Date(h.at)>new Date(r.createdAt));
   const A=mk({inAt:cur.inAt,outAt:cur.outAt,sk:cur.sk!==undefined?cur.sk:(h1?h1.from.sk||null:undefined),ov:cur.ov!==undefined?cur.ov:(h1?!!h1.from.ov:undefined)}),B=mk({inAt:pro.inAt,outAt:pro.outAt,sk:pro.sk!==undefined?pro.sk:A.sk,ov:pro.ov!==undefined?pro.ov:A.allowOver});
-  const C=r.status!=='pending'&&s?s:null;
+  const P=r.status==='pending'&&s?reqPlan(r,s):null;
+  const C=s?(P?P.shift:s):null,cLabel=P?'Sau khi duyệt (dự kiến)':'Hiện tại (sau xử lý)';
+  if(!pro.outAt&&'inAt' in pro)B.keepOut=true;
   const t=v=>v?hm(v)+' '+dm(v):'Chưa check out';
   const caT=x=>x.sk?'Ca '+shiftLabel(x.sk):'<span class="muted">chưa chọn</span>';
   const mins=x=>x.outAt&&!x.kh?fmtHM(shiftMinutes(x)):'–',cash=x=>x.outAt&&!x.kh&&x.rate!=null?money(shiftMoney(x))+'đ':'–';
-  const rows=[['Ca',caT],['Giờ vào',x=>t(x.inAt)],['Giờ ra',x=>t(x.outAt)],['Tính giờ ngoài khung ca',x=>x.allowOver?'<b>Có</b>':'Không'],['Giờ công được tính',mins],['Tiền công',cash]];
+  const rows=[['Ca',caT],['Giờ vào',x=>t(x.inAt)],['Giờ ra',x=>x.keepOut?'<span class="muted">để trống · lấy giờ check out thật</span>':t(x.outAt)],['Tính giờ ngoài khung ca',x=>x.allowOver?'<b>Có</b>':'Không'],['Giờ công được tính',mins],['Tiền công',cash]];
   const cell=(f,x,ref)=>{const v=f(x),ch=ref&&f(ref)!==v;return `<td class="${ch?'rqch':''}">${v}</td>`};
   const oldOnlyTime=!('sk' in pro)&&!('ov' in pro);
   const noChange=rows.slice(0,4).every(([,f])=>f(A)===f(B));
-  return `<table class="tbl rqcmp" style="margin-top:8px"><thead><tr><th></th><th>App ghi nhận lúc gửi</th><th>Nhân viên đề nghị</th>${C?'<th>Hiện tại (sau xử lý)</th>':''}</tr></thead><tbody>
+  return `<table class="tbl rqcmp" style="margin-top:8px"><thead><tr><th></th><th>App ghi nhận lúc gửi</th><th>Nhân viên đề nghị</th>${C?`<th>${cLabel}</th>`:''}</tr></thead><tbody>
     ${rows.map(([k,f])=>`<tr><td class="muted">${k}</td><td>${f(A)}</td>${cell(f,B,A)}${C?cell(f,C,A):''}</tr>`).join('')}</tbody></table>
+    ${P&&(P.kept.length||P.warn.length||P.bad.length)?`<div class="hint" style="margin-top:6px">${[...P.bad.map(x=>'⛔ '+x),...P.warn.map(x=>'⚠ '+x),...P.kept.map(x=>'ℹ️ '+x)].map(esc).join('<br>')}</div>`:''}
     ${noChange?`<div class="hint" style="margin-top:6px">⚠ Đề nghị <b>không thay đổi giờ hay ca</b>${oldOnlyTime?' (yêu cầu gửi bằng form cũ, chỉ có ô giờ)':''}. Nhân viên muốn: <b>"${esc(r.note||'')}"</b>. Duyệt sẽ không đổi gì. Nếu cần đổi ca hoặc cho tính làm thêm, bấm <b>Sửa ca</b> rồi mới xử lý yêu cầu.</div>`:''}
     <div class="row" style="gap:6px;margin-top:6px">${s?`<button class="btn ghost sm" data-act="viewShift" data-id="${s.id}">Xem ảnh & lịch sử ca</button>${r.status==='pending'&&CAN.editShift()?`<button class="btn ghost sm" data-act="editShift" data-id="${s.id}">Sửa ca</button>`:''}`:'<span class="tag warn">Ca đã bị xoá</span>'}</div>`;
 }
@@ -1464,6 +1511,8 @@ async function decideReq(id,ok){
     const u=await DB.get('users',r.userId),a=assigned(u).find(x=>assignKey(x)===assignKey(r.assignment||{}));if(!a)return alert('Bộ phận không còn được phân công.');
     if((await DB.all('shifts')).some(x=>x.userId===u.id&&new Date(x.inAt)<new Date(r.proposed.outAt)&&new Date(r.proposed.inAt)<(x.outAt?new Date(x.outAt):Infinity)))return alert('Trùng ca đã có.');
     const rec={id:uid(),userId:u.id,dept:a.dept,kh:a.unit==='room'||undefined,workType:a.type,rate:a.rate,sk:r.sk,inAt:r.proposed.inAt,outAt:r.proposed.outAt,manual:true,payVersion:2,createdAt:new Date().toISOString()};
+    if(new Date(rec.outAt)<=new Date(rec.inAt)||new Date(rec.outAt)>Date.now()+5*60e3)return alert('Giờ đề xuất không hợp lệ (giờ ra trước giờ vào hoặc ở tương lai). Hãy từ chối và nhờ nhân viên gửi lại.');
+    if(!confirm(u.name+'\nThêm ca '+(rec.sk?shiftLabel(rec.sk)+' ':'')+dm(rec.inAt)+' · '+hm(rec.inAt)+'–'+hm(rec.outAt)+(rec.kh?'':'\nKết quả: '+fmtHM(shiftMinutes(rec))+' giờ công · '+money(shiftMoney(rec))+'đ')+'\nCa này không có ảnh chấm công. Bấm OK để duyệt.'))return;
     logEdit(rec,null,'Duyệt đề xuất: '+r.note);await DB.put('shifts',rec);
   }else if(ok&&r.type==='shift'){
     const s=await DB.get('shifts',r.shiftId);if(!s){alert('Ca này đã bị xoá.');return}
@@ -1477,13 +1526,21 @@ async function decideReq(id,ok){
       Object.assign(r,{status:'approved',decidedBy:ME.name,decidedAt:new Date().toISOString(),decisionNote:noChange?'Đã xem, giữ nguyên ca hiện tại':'Giữ nguyên ca đã được sửa lúc '+hm(s.editedAt)+' '+dm(s.editedAt)});
       await DB.put('requests',r);toast('Đã xử lý, giữ nguyên ca hiện tại');renderAdmin();return;
     }
-    const overlap=(await DB.all('shifts')).some(x=>x.userId===s.userId&&x.id!==s.id&&new Date(x.inAt)<new Date(r.proposed.outAt)&&new Date(r.proposed.inAt)<(x.outAt?new Date(x.outAt):Infinity));
-    if(overlap)return alert('Thời gian đề nghị trùng với ca khác của nhân sự. Vui lòng kiểm tra trước khi duyệt.');
+    const P=reqPlan(r,s),nx=P.next,u0=await DB.get('users',s.userId);
+    if(P.bad.length)return alert('Không duyệt được: '+P.bad.join(' ')+'\nBấm "Sửa ca" để nhập giờ đúng.');
+    const overlap=(await DB.all('shifts')).some(x=>x.userId===s.userId&&x.id!==s.id&&new Date(x.inAt)<(nx.outAt?new Date(nx.outAt):Infinity)&&new Date(nx.inAt)<(x.outAt?new Date(x.outAt):Infinity));
+    if(overlap)return alert('Thời gian sau khi duyệt trùng với ca khác của nhân sự. Vui lòng kiểm tra trước khi duyệt.');
+    const why='\n\nLý do nhân viên ghi: "'+(r.note||'')+'"';
+    if(!P.ch.length){if(!confirm(planText(P,u0)+why+'\n\nBấm OK để đánh dấu đã duyệt (ca giữ nguyên). Nếu cần đổi ca hoặc giờ theo lý do trên, bấm Huỷ rồi dùng "Sửa ca".'))return;
+      Object.assign(r,{status:'approved',decidedBy:ME.name,decidedAt:new Date().toISOString(),decisionNote:'Đã xem, giữ nguyên ca hiện tại'+(P.kept.length?' ('+P.kept[0]+')':'')});
+      await DB.put('requests',r);toast('Đã xử lý, giữ nguyên ca hiện tại');renderAdmin();return}
+    if(!confirm(planText(P,u0)+why+'\n\nBấm OK để duyệt.'))return;
     if(!s.orig)s.orig={inAt:s.inAt,outAt:s.outAt,sk:s.sk||null};
-    const before=shSnap(s);s.inAt=r.proposed.inAt;s.outAt=r.proposed.outAt;
-    if('sk' in r.proposed&&r.proposed.sk)s.sk=r.proposed.sk;if('ov' in r.proposed)s.allowOver=!!r.proposed.ov;
-    logEdit(s,before,'Duyệt báo sai giờ của nhân viên: '+r.note);
+    const before=shSnap(s);s.inAt=nx.inAt;if(nx.outAt)s.outAt=nx.outAt;
+    if(nx.sk)s.sk=nx.sk;s.allowOver=nx.allowOver;
+    logEdit(s,before,'Duyệt báo sai giờ của nhân viên: '+r.note+(P.kept.length?' · '+P.kept.join(' '):''));
     await DB.put('shifts',s);
+    note=P.kept.length?P.kept.join(' '):'';
   }
   Object.assign(r,{status:ok?'approved':'rejected',decidedBy:ME.name,decidedAt:new Date().toISOString(),decisionNote:note});
   await DB.put('requests',r);toast(ok?'Đã duyệt và cập nhật':'Đã từ chối');renderAdmin();
@@ -2749,7 +2806,7 @@ async function pvMain(){
   // trang ngoài: dựng dữ liệu mẫu 1 lần rồi mở 2 khung
   document.body.classList.add('pvshell');document.getElementById('pvbar').remove();
   document.getElementById('app').innerHTML='<div class="pvs-wait">Đang dựng dữ liệu mẫu, chờ khoảng 15–20 giây…</div>';
-  const PV_VER='20270101174449';if(window.__LS.getItem('pv_ver')!==PV_VER){['xt0101_db','xt0101_accounts'].forEach(k=>window.__LS.removeItem(k));try{Object.keys(localStorage).filter(k=>k.startsWith('xt0101_cur_')).forEach(k=>window.__LS.removeItem(k))}catch(e){}window.__LS.setItem('pv_ver',PV_VER)}
+  const PV_VER='20270102173905';if(window.__LS.getItem('pv_ver')!==PV_VER){['xt0101_db','xt0101_accounts'].forEach(k=>window.__LS.removeItem(k));try{Object.keys(localStorage).filter(k=>k.startsWith('xt0101_cur_')).forEach(k=>window.__LS.removeItem(k))}catch(e){}window.__LS.setItem('pv_ver',PV_VER)}
   try{for(const k of Object.keys(localStorage))if(/^mock_(db|accounts|cur_)/.test(k))localStorage.removeItem(k)}catch(e){} // dữ liệu trang xem thử cũ
   try{const d=JSON.parse(window.__LS.getItem('xt0101_db')||'null');if(d&&!(d.meta&&d.meta.initialized)){['xt0101_db','xt0101_accounts'].forEach(k=>window.__LS.removeItem(k));location.reload();return}}catch(e){}
   await previewBoot();try{await fbAuth.signOut()}catch(e){}
