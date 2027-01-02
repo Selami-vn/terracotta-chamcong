@@ -2787,6 +2787,20 @@ saveSet(){saveSettings()},shAdd(){shAdd()},shEdit(d){shEdit(d.k)},dpAdd(){dpAdd(
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const f=ACTS[b.dataset.act];if(f){e.preventDefault();f(b.dataset,b)}});
 
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+/* Tự cập nhật: app đang mở mà đã có bản mới (số phiên bản trong sw.js khác APP_VER) thì tải lại,
+   nhưng chỉ khi không có hộp thoại/camera đang mở và không đang gõ, để không mất thao tác. */
+const APP_VER='terracotta-chamcong-v36';
+(()=>{if(!location.protocol.startsWith('http'))return;let pending=false,last=0;
+  let lastAct=0;['pointerdown','keydown','touchstart'].forEach(ev=>document.addEventListener(ev,()=>{lastAct=Date.now()},true));
+  const idle=()=>!document.hidden&&Date.now()-lastAct>15e3&&!$('#modal-root').children.length&&!document.querySelector('video')&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
+  let going=false;const go=()=>{if(going||!idle())return;going=true;toast('Đang cập nhật phiên bản mới…');setTimeout(()=>{going=false;if(idle())location.reload()},1500)};
+  const check=async()=>{if(pending){go();return}if(Date.now()-last<15e3)return;last=Date.now();
+    try{const t=await fetch('sw.js?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'');const v=(t.match(/terracotta-chamcong-v\d+/)||[])[0];
+      if(v&&v!==APP_VER){pending=true;navigator.serviceWorker&&navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{});go()}}catch(e){}};
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
+  window.addEventListener('focus',check);setInterval(check,5*60e3);
+  setInterval(()=>{if(pending)go()},20e3);
+})();
 const PV_ROLES={ketoan:['Trưởng BP Kế toán','0900000001'],vy:['Chị Vy (NV Nhân sự)','0900000004'],thu:['Chị Thư (xác nhận phòng)','0900000008'],dat:['Anh Đạt (Trưởng BP khác)','0900000005'],son:['Sơn (ca bị sửa, đang làm)','0900000011'],nga:['Nga (đang làm)','0900000012'],diem:['Diễm (QL đã chốt giờ ra)','0900000013'],khoan:['Bạn làm khoán','0900000006']};
 const PV_ROLE=(location.hash.match(/^#pv-([a-z0-9]+)/)||[])[1];
 async function pvLogin(role){
@@ -2806,7 +2820,7 @@ async function pvMain(){
   // trang ngoài: dựng dữ liệu mẫu 1 lần rồi mở 2 khung
   document.body.classList.add('pvshell');document.getElementById('pvbar').remove();
   document.getElementById('app').innerHTML='<div class="pvs-wait">Đang dựng dữ liệu mẫu, chờ khoảng 15–20 giây…</div>';
-  const PV_VER='20270102173905';if(window.__LS.getItem('pv_ver')!==PV_VER){['xt0101_db','xt0101_accounts'].forEach(k=>window.__LS.removeItem(k));try{Object.keys(localStorage).filter(k=>k.startsWith('xt0101_cur_')).forEach(k=>window.__LS.removeItem(k))}catch(e){}window.__LS.setItem('pv_ver',PV_VER)}
+  const PV_VER='20270102174829';if(window.__LS.getItem('pv_ver')!==PV_VER){['xt0101_db','xt0101_accounts'].forEach(k=>window.__LS.removeItem(k));try{Object.keys(localStorage).filter(k=>k.startsWith('xt0101_cur_')).forEach(k=>window.__LS.removeItem(k))}catch(e){}window.__LS.setItem('pv_ver',PV_VER)}
   try{for(const k of Object.keys(localStorage))if(/^mock_(db|accounts|cur_)/.test(k))localStorage.removeItem(k)}catch(e){} // dữ liệu trang xem thử cũ
   try{const d=JSON.parse(window.__LS.getItem('xt0101_db')||'null');if(d&&!(d.meta&&d.meta.initialized)){['xt0101_db','xt0101_accounts'].forEach(k=>window.__LS.removeItem(k));location.reload();return}}catch(e){}
   await previewBoot();try{await fbAuth.signOut()}catch(e){}

@@ -2710,6 +2710,20 @@ saveSet(){saveSettings()},shAdd(){shAdd()},shEdit(d){shEdit(d.k)},dpAdd(){dpAdd(
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const f=ACTS[b.dataset.act];if(f){e.preventDefault();f(b.dataset,b)}});
 
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+/* Tự cập nhật: app đang mở mà đã có bản mới (số phiên bản trong sw.js khác APP_VER) thì tải lại,
+   nhưng chỉ khi không có hộp thoại/camera đang mở và không đang gõ, để không mất thao tác. */
+const APP_VER='terracotta-chamcong-v36';
+(()=>{if(!location.protocol.startsWith('http'))return;let pending=false,last=0;
+  let lastAct=0;['pointerdown','keydown','touchstart'].forEach(ev=>document.addEventListener(ev,()=>{lastAct=Date.now()},true));
+  const idle=()=>!document.hidden&&Date.now()-lastAct>15e3&&!$('#modal-root').children.length&&!document.querySelector('video')&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
+  let going=false;const go=()=>{if(going||!idle())return;going=true;toast('Đang cập nhật phiên bản mới…');setTimeout(()=>{going=false;if(idle())location.reload()},1500)};
+  const check=async()=>{if(pending){go();return}if(Date.now()-last<15e3)return;last=Date.now();
+    try{const t=await fetch('sw.js?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'');const v=(t.match(/terracotta-chamcong-v\d+/)||[])[0];
+      if(v&&v!==APP_VER){pending=true;navigator.serviceWorker&&navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{});go()}}catch(e){}};
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
+  window.addEventListener('focus',check);setInterval(check,5*60e3);
+  setInterval(()=>{if(pending)go()},20e3);
+})();
 init().catch(e=>{console.error(e);$('#app').innerHTML='<div class="wrap"><div class="card">Lỗi khởi động: '+esc(e.message||e)+'</div></div>'});
 </script>
 </body>
